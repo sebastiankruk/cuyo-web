@@ -142,6 +142,13 @@ describe("every document says the same thing", () => {
     }
   });
 
+  it("declares AGPL-3.0-or-later in package.json", () => {
+    const pkg = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8")) as {
+      license?: string;
+    };
+    expect(pkg.license).toBe("AGPL-3.0-or-later");
+  });
+
   it("has no document still pointing at the deleted licence file", () => {
     // `LICENSE-OR-LATER.md` is gone; a link to it is now a dead reference, and the name
     // would be wrong even if the file existed - "or later" referred to GPL-2's clause.

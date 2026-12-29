@@ -67,6 +67,7 @@ function storedDocument(progress: Progress): string {
 }
 
 beforeEach(() => {
+  (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
   fetched = [];
   storage = new Map();
   vi.stubGlobal("fetch", async (url: string | URL): Promise<Response> => {
