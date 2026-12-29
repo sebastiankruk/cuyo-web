@@ -200,6 +200,27 @@ jobs:
       - name: Verify canonical .agents symlinks
         run: python3 scripts/check_symlinks.py
 
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install pinned gitleaks
+        run: |
+          GITLEAKS_VERSION=8.30.1
+          curl -sSL \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+
+      - name: Run fail-closed secret scan
+        run: python3 scripts/run_secret_scan.py
+
   test:
     name: Tests
     runs-on: ubuntu-latest
@@ -222,6 +243,15 @@ jobs:
       # scripts/fetch-cuyo.sh for why Debian's pool is the source.
       - name: Fetch the upstream Cuyo tree
         run: bash scripts/fetch-cuyo.sh
+
+      - name: Install pinned gitleaks
+        run: |
+          GITLEAKS_VERSION=8.30.1
+          curl -sSL \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
 
       - name: Vitest
         run: npm test
@@ -257,6 +287,15 @@ jobs:
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+
+      - name: Install pinned gitleaks
+        run: |
+          GITLEAKS_VERSION=8.30.1
+          curl -sSL \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
 
       - name: Vitest with coverage
         run: npm run test:coverage
@@ -319,6 +358,15 @@ jobs:
 
       - name: Fetch the upstream Cuyo tree
         run: bash scripts/fetch-cuyo.sh
+
+      - name: Install pinned gitleaks
+        run: |
+          GITLEAKS_VERSION=8.30.1
+          curl -sSL \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
 
       - name: Check the terse output actually is terse
         run: |

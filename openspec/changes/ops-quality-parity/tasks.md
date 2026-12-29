@@ -11,9 +11,9 @@
 
 ## 2. Phase 2 — Security and Release CLI
 
-- [ ] 2.1 Add fail-closed `scripts/run_secret_scan.py` (pinned `gitleaks 8.30.1`), `make secret-scan`, and CI `secret-scan` job
-- [ ] 2.2 Add `scripts/version.mjs` (`make version`, `make bump-version`) and `scripts/validate-release.mjs` (`make validate-release`)
-- [ ] 2.3 Add `security-release-scripts.test.ts`
+- [x] 2.1 Add fail-closed `scripts/run_secret_scan.py` (pinned `gitleaks 8.30.1`), `make secret-scan`, and CI `secret-scan` job
+- [x] 2.2 Add `scripts/version.mjs` (`make version`, `make bump-version`) and `scripts/validate-release.mjs` (`make validate-release`)
+- [x] 2.3 Add `security-release-scripts.test.ts`
 
 ## 3. Phase 3 — Playwright E2E Suite
 
