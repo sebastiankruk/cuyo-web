@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+// Licensed under the GNU Affero General Public License, version 3 or later.
+// See LICENSING.md for the notices this project owes, and ATTRIBUTION.md for what it is
+// a port of.
+
+import { expect, test } from "@playwright/test";
+
+const PROGRESS_KEY = "cuyo.progress.v1";
+
+test.describe("cuyo-web end-to-end", () => {
+  test("boots catalogue cleanly with AGPL-3.0 notice and source link", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(msg.text());
+    });
+
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Cuyo" })).toBeVisible();
+    await expect(page.locator(".levelCard").first()).toBeVisible();
+
+    const licence = page.locator(".shell__licence");
+    await expect(licence).toBeVisible();
+    await expect(licence).toContainText("GNU Affero General Public License v3 or later");
+    await expect(licence.getByRole("link", { name: "source" })).toHaveAttribute(
+      "href",
+      "https://github.com/sebastiankruk/cuyo-web",
+    );
+    expect(errors).toEqual([]);
+  });
+
+  test("enforces progress gate on locked Standard levels", async ({ page }) => {
+    await page.goto("/");
+    const standard = page.locator("section.track").first();
+    await expect(standard.getByRole("button", { name: "Play Noseballs" })).toBeVisible();
+
+    const farmingCard = standard.locator(".levelCard").filter({
+      has: page.locator(".levelCard__name", { hasText: /^Farming$/ }),
+    });
+    await expect(farmingCard).toBeVisible();
+    await expect(farmingCard.locator("button.levelCard__hit")).toHaveCount(0);
+    await expect(farmingCard.getByRole("button", { name: /^Play / })).toHaveCount(0);
+    await expect(farmingCard.locator(".levelCard__why")).toContainText("Finish Noseballs");
+  });
+
+  test("launches an unlocked level, renders non-blank canvas, opens rules, handles controls", async ({
+    page,
+    isMobile,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+
+    await page.goto("/");
+    const standard = page.locator("section.track").first();
+    await standard.getByRole("button", { name: "Play Noseballs" }).click();
+
+    const canvas = page.locator("canvas.play__canvas");
+    await expect(canvas).toBeVisible();
+
+    const box = await canvas.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box?.width ?? 0).toBeGreaterThan(100);
+    expect(box?.height ?? 0).toBeGreaterThan(200);
+
+    // Wait briefly for the first animation frame and confirm non-uniform pixels are drawn.
+    await page.waitForTimeout(250);
+    const hasPixels = await canvas.evaluate((el) => {
+      const c = el as HTMLCanvasElement;
+      const ctx = c.getContext("2d");
+      if (!ctx || c.width === 0 || c.height === 0) return false;
+      const data = ctx.getImageData(0, 0, c.width, c.height).data;
+      const firstR = data[0];
+      const firstG = data[1];
+      const firstB = data[2];
+      for (let i = 4; i < data.length; i += 4) {
+        if (data[i] !== firstR || data[i + 1] !== firstG || data[i + 2] !== firstB) {
+          return true;
+        }
+      }
+      return false;
+    });
+    expect(hasPixels).toBe(true);
+
+    // Rules modal opens and closes cleanly via the button without leaving the level.
+    await page.getByRole("button", { name: "How to play" }).click();
+    const dialog = page.locator("dialog.rules");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Got it" }).click();
+    await expect(dialog).toBeHidden();
+
+    // Send platform-appropriate controls without crashing.
+    if (isMobile) {
+      await page.getByRole("button", { name: "Move left" }).click();
+      await page.getByRole("button", { name: "Rotate" }).click();
+      await page.getByRole("button", { name: "Move right" }).click();
+    } else {
+      await page.keyboard.press("ArrowLeft");
+      await page.keyboard.press("ArrowUp");
+      await page.keyboard.press("ArrowRight");
+    }
+
+    await page.getByRole("button", { name: "‹ Levels" }).click();
+    await expect(page.getByRole("heading", { name: "Cuyo" })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("persists completion progress and unlocks successor across reload", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate((key) => {
+      const doc = {
+        version: 1,
+        records: {
+          "Nasenkugeln normal": { completed: true, bestScore: 420 },
+        },
+        seen: [],
+      };
+      localStorage.setItem(key, JSON.stringify(doc));
+    }, PROGRESS_KEY);
+
+    await page.reload();
+    const standard = page.locator("section.track").first();
+    await expect(standard.getByRole("img", { name: "Noseballs won" })).toBeVisible();
+    await expect(standard.getByText("420")).toBeVisible();
+    await expect(standard.getByRole("button", { name: "Play Farming" })).toBeVisible();
+  });
+});

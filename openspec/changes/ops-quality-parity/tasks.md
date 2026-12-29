@@ -17,9 +17,9 @@
 
 ## 3. Phase 3 — Playwright E2E Suite
 
-- [ ] 3.1 Install `@playwright/test` and add `playwright.config.ts` + `make test-e2e`
-- [ ] 3.2 Add `e2e/app.spec.ts` for desktop and mobile Chromium viewports
-- [ ] 3.3 Add `e2e` CI job in `.github/workflows/quality.yml`
+- [x] 3.1 Install `@playwright/test` and add `playwright.config.ts` + `make test-e2e`
+- [x] 3.2 Add `e2e/app.spec.ts` for desktop and mobile Chromium viewports
+- [x] 3.3 Add `e2e` CI job in `.github/workflows/quality.yml`
 
 ## 4. Phase 4 — Docker, Nginx, OpenObserve, and GHCR Release
 
