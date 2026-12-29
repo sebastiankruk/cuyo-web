@@ -21,7 +21,7 @@
 .PHONY: help init dev dev-lan check lint lint-code lint-types lint-docs \
         lint-workflows lint-symlinks \
         lint-specs lint-shell check-art check-levels-upstream \
-        check-version \
+        check-version secret-scan version bump-version validate-release \
         fetch-corpus test test-engine build \
         memory-presync codegraph-sync codegraph-index codegraph-status \
         mempalace-index mempalace-status openspec-sync-dropbox \
@@ -118,6 +118,10 @@ help:
 	@echo "  make lint-symlinks - Verify agent symlinks resolve to .agents/"
 	@echo "  make check-art    - Assert no upstream artwork reached dist/"
 	@echo "  make check-version - Assert package.json and CHANGELOG.md agree"
+	@echo "  make secret-scan  - Fail-closed gitleaks scan (history + working tree)"
+	@echo "  make version      - Print canonical package.json version"
+	@echo "  make bump-version v=patch|minor|major|X.Y.Z - Bump version & CHANGELOG"
+	@echo "  make validate-release - Check semver, licence, and CHANGELOG invariants"
 	@echo ""
 	@echo "Knowledge and memory:"
 	@echo "  make knowledge-sync      - Redacted agy sync + incremental CodeGraph sync"
@@ -212,6 +216,21 @@ art-digests:
 # workflow, and a release gate that needs a build to run is one that gets skipped.
 check-version:
 	@bash -c 'node scripts/check-version.mjs'
+
+secret-scan:
+	$(AI_ECHO) "Running secret scan (gitleaks)..."
+	@$(PYTHON) scripts/run_secret_scan.py
+
+version:
+	@node scripts/version.mjs
+
+bump-version:
+	@test -n "$(v)" || { echo "Usage: make bump-version v=patch|minor|major|X.Y.Z" >&2; exit 1; }
+	@node scripts/version.mjs bump $(v)
+
+validate-release:
+	$(AI_ECHO) "Validating release invariants..."
+	@node scripts/validate-release.mjs
 
 check-art:
 	@bash scripts/check-no-upstream-art.sh
@@ -411,7 +430,7 @@ build: level-data
 # The single command CI runs, so that "green locally" and "green on GitHub" mean
 # the same thing. `make check` is not a separate set of checks: it is these four
 # targets in the order a person would run them.
-check: lint test build check-art check-art-manifest check-level-index check-licence-headers validate-levels check-version
+check: lint test build check-art check-art-manifest check-level-index check-licence-headers validate-levels check-version secret-scan
 	$(AI_ECHO) "All checks passed."
 
 # Serves the production bundle from dist/ rather than the source, which is what

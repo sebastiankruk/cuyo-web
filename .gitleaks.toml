@@ -1,0 +1,12 @@
+title = "cuyo-web gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Generated Cuyo art-manifest sprite key names (key: '*.xpm') match generic-api-key; all other rules still fire."
+rules = ["generic-api-key"]
+paths = [
+  '''^levels-src/generated/art-manifest\.ts$''',
+  '''^dist/assets/index-.*\.js$''',
+]
