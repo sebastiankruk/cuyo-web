@@ -1,0 +1,60 @@
+# Copyright (C) 2026 Sebastian Ryszard Kruk (dev@kruk.me)
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
+#
+# Observability Stack — OpenObserve + OpenTelemetry Collector
+# Non-colliding host ports: 5086 (OpenObserve), 4337 (OTel gRPC), 4338 (OTel HTTP).
+
+services:
+  openobserve:
+    image: openobserve/openobserve:v0.91.5
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: ${OPENOBSERVE_MEMORY_LIMIT:-1g}
+    ports:
+      - "127.0.0.1:${OPENOBSERVE_HOST_PORT:-5086}:5080"
+    environment:
+      ZO_ROOT_USER_EMAIL: ${OPENOBSERVE_ROOT_USER:-admin@cuyo.local}
+      ZO_ROOT_USER_PASSWORD: ${OPENOBSERVE_ROOT_PASSWORD:?OPENOBSERVE_ROOT_PASSWORD must be set in .env}
+      ZO_DATA_DIR: /data
+    volumes:
+      - openobserve_data:/data
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.157.0
+    restart: unless-stopped
+    depends_on:
+      - openobserve
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      OPENOBSERVE_BASIC_AUTH: ${OPENOBSERVE_BASIC_AUTH:?OPENOBSERVE_BASIC_AUTH must be set in .env}
+    ports:
+      - "127.0.0.1:${OTEL_GRPC_HOST_PORT:-4337}:4317"
+      - "127.0.0.1:${OTEL_HTTP_HOST_PORT:-4338}:4318"
+    volumes:
+      - ${OTEL_COLLECTOR_CONFIG:-./deploy/otel-collector-local.yaml}:/etc/otelcol-contrib/config.yaml:ro
+      - nginx_logs:/var/log/cuyo:ro
+
+volumes:
+  openobserve_data:
+  nginx_logs:

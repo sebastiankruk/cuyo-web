@@ -1,0 +1,14 @@
+.git
+node_modules
+dist
+coverage
+.context
+.codegraph
+.cuyo-mempalace
+playwright-report
+test-results
+public/levels
+.env
+.env.*
+!.env.example
+*.log

@@ -23,10 +23,10 @@
 
 ## 4. Phase 4 — Docker, Nginx, OpenObserve, and GHCR Release
 
-- [ ] 4.1 Add opt-in `app/telemetry.ts`, wire in `app/main.tsx`, and add `app/telemetry.test.ts`
-- [ ] 4.2 Add `deploy/Dockerfile`, `deploy/nginx.conf`, `deploy/nginx.conf.example`, and `deploy/image-size-budget.txt`
-- [ ] 4.3 Add `deploy/otel-collector-local.yaml`, `deploy/otel-collector-prod.yaml`, `docker-compose*.yml`, and `.env.example`
-- [ ] 4.4 Add stdlib deploy helpers (`ensure_env_secrets.py`, `sync_deploy_dir.py`, `validate_deploy_dir.py`, `check_observability_config.py`, `validate_image_size.py`, `validate_nginx.sh`)
-- [ ] 4.5 Add Makefile deploy/monitoring targets, `docs/deployment.md`, and `deploy-tooling.test.ts`
-- [ ] 4.6 Add CI jobs (`observability`, `nginx`, `docker`) and GHCR publishing in `.github/workflows/release.yml`
-- [ ] 4.7 Archive `ops-quality-parity` OpenSpec change and verify Docker build + HTTP smoke test
+- [x] 4.1 Add opt-in `app/telemetry.ts`, wire in `app/main.tsx`, and add `app/telemetry.test.ts`
+- [x] 4.2 Add `deploy/Dockerfile`, `deploy/nginx.conf`, `deploy/nginx.conf.example`, and `deploy/image-size-budget.txt`
+- [x] 4.3 Add `deploy/otel-collector-local.yaml`, `deploy/otel-collector-prod.yaml`, `docker-compose*.yml`, and `.env.example`
+- [x] 4.4 Add stdlib deploy helpers (`ensure_env_secrets.py`, `sync_deploy_dir.py`, `validate_deploy_dir.py`, `check_observability_config.py`, `validate_image_size.py`, `validate_nginx.sh`)
+- [x] 4.5 Add Makefile deploy/monitoring targets, `docs/deployment.md`, and `deploy-tooling.test.ts`
+- [x] 4.6 Add CI jobs (`observability`, `nginx`, `docker`) and GHCR publishing in `.github/workflows/release.yml`
+- [x] 4.7 Archive `ops-quality-parity` OpenSpec change and verify Docker build + HTTP smoke test

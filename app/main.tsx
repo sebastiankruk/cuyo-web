@@ -6,7 +6,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import { initTelemetry } from "./telemetry.ts";
 import "./styles.css";
+
+initTelemetry();
 
 const container = document.getElementById("root");
 if (!container) throw new Error("#root is missing from index.html");

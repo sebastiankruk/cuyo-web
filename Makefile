@@ -26,6 +26,11 @@
         memory-presync codegraph-sync codegraph-index codegraph-status \
         mempalace-index mempalace-status openspec-sync-dropbox \
         knowledge-sync knowledge-sync-full \
+        docker-build docker-build-preview validate-image-size \
+        validate-nginx validate-observability ensure-secrets \
+        preview-up preview-down preview-reconcile \
+        monitoring-start monitoring-stop monitoring-reset-auth \
+        deploy-sync deploy-validate deploy-verify start stop status \
         preview preview-host clean distclean
 # `coverage` is in .PHONY for a concrete reason rather than as routine: vitest's default
 # `reportsDirectory` is `coverage/`, so a target named `coverage` collides with the
@@ -48,6 +53,16 @@ PORT         ?= 5173
 PREVIEW_PORT ?= 4173
 CUYO_VERSION ?= $(shell node -p "require('./package.json').version" 2>/dev/null || echo 0.3.0)
 PYTHON       ?= python3
+IMAGE_PREFIX          ?= ghcr.io/sebastiankruk
+PREVIEW_TAG           ?= preview
+DEPLOY_DIR            ?= /opt/preview.cuyo
+DEPLOY_ENV_FILE       ?= $(DEPLOY_DIR)/.env
+COMPOSE_ENV_FILE      ?= .env
+COMPOSE_PROJECT       ?= cuyo-web
+WEB_PORT              ?= 8086
+OPENOBSERVE_HOST_PORT ?= 5086
+OTEL_GRPC_HOST_PORT   ?= 4337
+OTEL_HTTP_HOST_PORT   ?= 4338
 
 # Detect node/npm/npx, working from shells that have not sourced nvm - IDE
 # terminals, cron, CI. Prepending the binary's own directory to PATH keeps
@@ -132,6 +147,18 @@ help:
 	@echo "  make mempalace-status    - Show MemPalace status (--wing cuyo)"
 	@echo "  make mempalace-index     - Mine scoped files into MemPalace (--wing cuyo)"
 	@echo "  make openspec-sync-dropbox - Mirror openspec/ to .context/notes/openspec/"
+	@echo ""
+	@echo "Docker, deploy, and observability:"
+	@echo "  make docker-build         - Build hardened Nginx container image"
+	@echo "  make docker-build-preview - Build local preview container image"
+	@echo "  make validate-image-size  - Check image against deploy/image-size-budget.txt"
+	@echo "  make validate-nginx       - Validate deploy/nginx.conf with nginx -t"
+	@echo "  make validate-observability - Validate OTel Collector configs (no secrets)"
+	@echo "  make preview-up           - Deploy and start preview stack in $(DEPLOY_DIR)"
+	@echo "  make preview-down         - Stop preview stack"
+	@echo "  make monitoring-start     - Start OpenObserve (:$(OPENOBSERVE_HOST_PORT)) + OTel"
+	@echo "  make monitoring-stop      - Stop monitoring stack"
+	@echo "  make deploy-verify        - Validate $(DEPLOY_DIR) contract and .env perms"
 	@echo "  make art-digests  - Regenerate the committed upstream-artwork digests"
 	@echo "  make fetch-corpus - Fetch upstream Cuyo, to compare the vendored levels"
 	@echo "  make picture-icons - Re-transcribe icon counts from upstream's images"
@@ -326,6 +353,88 @@ knowledge-sync: memory-presync codegraph-sync
 
 knowledge-sync-full: knowledge-sync mempalace-index
 	$(AI_ECHO) "Full knowledge sync complete."
+
+docker-build:
+	@docker build -f deploy/Dockerfile \
+		--build-arg APP_VERSION=$(CUYO_VERSION) \
+		--build-arg VITE_OTEL_ENABLED=true \
+		-t $(IMAGE_PREFIX)/cuyo-web:$(CUYO_VERSION) \
+		-t $(IMAGE_PREFIX)/cuyo-web:latest .
+
+docker-build-preview:
+	@docker build -f deploy/Dockerfile \
+		--build-arg APP_VERSION=$(PREVIEW_TAG) \
+		--build-arg VITE_OTEL_ENABLED=true \
+		-t $(IMAGE_PREFIX)/cuyo-web:$(PREVIEW_TAG) .
+
+validate-image-size:
+	@$(PYTHON) scripts/validate_image_size.py --image $(IMAGE_PREFIX)/cuyo-web:$(CUYO_VERSION)
+
+validate-nginx:
+	@bash scripts/validate_nginx.sh
+
+validate-observability:
+	@$(PYTHON) scripts/check_observability_config.py
+
+ensure-secrets:
+	@$(PYTHON) scripts/ensure_env_secrets.py --env-file $(if $(ENV_FILE),$(ENV_FILE),$(COMPOSE_ENV_FILE)) --example .env.example
+
+deploy-sync:
+	@$(PYTHON) scripts/sync_deploy_dir.py "$(CURDIR)" "$(if $(DIR),$(DIR),$(DEPLOY_DIR))"
+
+deploy-validate:
+	@$(PYTHON) scripts/validate_deploy_dir.py "$(if $(DIR),$(DIR),$(DEPLOY_DIR))"
+
+deploy-verify:
+	@$(PYTHON) scripts/validate_deploy_dir.py "$(if $(DIR),$(DIR),$(DEPLOY_DIR))" --strict
+
+preview-up: docker-build-preview
+	@mkdir -p "$(DEPLOY_DIR)"
+	@$(PYTHON) scripts/sync_deploy_dir.py "$(CURDIR)" "$(DEPLOY_DIR)"
+	@$(PYTHON) scripts/ensure_env_secrets.py --env-file "$(DEPLOY_ENV_FILE)" --example "$(DEPLOY_DIR)/.env.example"
+	@COMPOSE_PROJECT_NAME=cuyo-preview IMAGE_PREFIX=$(IMAGE_PREFIX) APP_VERSION=$(PREVIEW_TAG) \
+		WEB_PORT=$(WEB_PORT) OPENOBSERVE_HOST_PORT=$(OPENOBSERVE_HOST_PORT) \
+		OTEL_GRPC_HOST_PORT=$(OTEL_GRPC_HOST_PORT) OTEL_HTTP_HOST_PORT=$(OTEL_HTTP_HOST_PORT) \
+		docker compose --env-file "$(DEPLOY_ENV_FILE)" \
+		-f "$(DEPLOY_DIR)/docker-compose.prebuilt.yml" \
+		-f "$(DEPLOY_DIR)/docker-compose.monitoring.yml" up -d
+
+preview-down:
+	@if [ -f "$(DEPLOY_DIR)/docker-compose.prebuilt.yml" ]; then \
+		COMPOSE_PROJECT_NAME=cuyo-preview docker compose \
+			-f "$(DEPLOY_DIR)/docker-compose.prebuilt.yml" \
+			-f "$(DEPLOY_DIR)/docker-compose.monitoring.yml" down; \
+	fi
+
+preview-reconcile:
+	@$(PYTHON) scripts/ensure_env_secrets.py --env-file "$(DEPLOY_ENV_FILE)" --example "$(DEPLOY_DIR)/.env.example"
+	@COMPOSE_PROJECT_NAME=cuyo-preview IMAGE_PREFIX=$(IMAGE_PREFIX) APP_VERSION=$(PREVIEW_TAG) \
+		WEB_PORT=$(WEB_PORT) \
+		docker compose --env-file "$(DEPLOY_ENV_FILE)" \
+		-f "$(DEPLOY_DIR)/docker-compose.prebuilt.yml" up -d
+
+monitoring-start: ensure-secrets
+	@COMPOSE_PROJECT_NAME=$(COMPOSE_PROJECT) \
+		OPENOBSERVE_HOST_PORT=$(OPENOBSERVE_HOST_PORT) \
+		OTEL_GRPC_HOST_PORT=$(OTEL_GRPC_HOST_PORT) OTEL_HTTP_HOST_PORT=$(OTEL_HTTP_HOST_PORT) \
+		docker compose --env-file $(COMPOSE_ENV_FILE) -f docker-compose.monitoring.yml up -d
+
+monitoring-stop:
+	@COMPOSE_PROJECT_NAME=$(COMPOSE_PROJECT) docker compose -f docker-compose.monitoring.yml down
+
+monitoring-reset-auth:
+	@COMPOSE_PROJECT_NAME=$(COMPOSE_PROJECT) docker compose --env-file $(COMPOSE_ENV_FILE) \
+		-f docker-compose.monitoring.yml up -d --force-recreate openobserve
+
+start:
+	@COMPOSE_PROJECT_NAME=$(COMPOSE_PROJECT) WEB_PORT=$(WEB_PORT) \
+		docker compose -f docker-compose.yml up -d
+
+stop:
+	@COMPOSE_PROJECT_NAME=$(COMPOSE_PROJECT) docker compose -f docker-compose.yml down
+
+status:
+	@docker ps --filter "name=cuyo" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 
 # `npm audit`, failing on any high or critical advisory that `scripts/npm-audit-allowlist.json`
 # does not already have an entry for.
