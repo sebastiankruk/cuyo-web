@@ -368,6 +368,40 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  observability:
+    name: Validate observability configs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check OTel Collector configs
+        run: python3 scripts/check_observability_config.py
+
+  nginx:
+    name: Validate Nginx config
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run nginx -t in unprivileged image
+        run: bash scripts/validate_nginx.sh
+
+  docker:
+    name: Docker build and size budget
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build production container image
+        run: |
+          docker build -f deploy/Dockerfile \
+            --build-arg APP_VERSION=ci \
+            --build-arg VITE_OTEL_ENABLED=true \
+            -t ghcr.io/sebastiankruk/cuyo-web:ci .
+
+      - name: Enforce image size budget
+        run: python3 scripts/validate_image_size.py --image ghcr.io/sebastiankruk/cuyo-web:ci
+
   # Nothing else exercises CUYO_AI_MODE=1, and an agent-facing path that only
   # runs when an agent happens to be using it rots silently. This job runs the
   # same gates through the Makefile with the flag set, which is what an agent

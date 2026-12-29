@@ -41,7 +41,7 @@ describe("knowledge and agent tooling scripts", () => {
     });
     expect(out).toContain("OK: synced openspec/");
     expect(existsSync(resolve(dst, "config.yaml"))).toBe(true);
-    expect(existsSync(resolve(dst, "changes/ops-quality-parity/proposal.md"))).toBe(true);
+    expect(existsSync(resolve(dst, "specs/ops-quality-parity/spec.md"))).toBe(true);
   });
 
   it("generates a MemPalace scope manifest strictly pinned to wing cuyo", () => {

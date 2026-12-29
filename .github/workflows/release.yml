@@ -60,6 +60,8 @@ concurrency:
 
 permissions:
   contents: write
+  pull-requests: read
+  packages: write
 
 env:
   NODE_VERSION: '22'
@@ -149,8 +151,14 @@ jobs:
           # on, and it works on a push event — which is all this workflow has. A manual
           # dispatch has no merge behind it and is skipped, on the grounds that a person
           # deliberately asking for a release has already made that decision.
-          HEADS="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/pulls" \
-            --jq '.[].head.ref' || true)"
+          RESPONSE="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/pulls" 2>&1 || true)"
+          if echo "$RESPONSE" | head -1 | grep -q '^{'; then
+            echo "::error::Could not read the pull request behind ${SHA}."
+            echo "::error::Ensure 'pull-requests: read' permission is granted."
+            echo "::error::API said: $(echo "$RESPONSE" | head -c 300)"
+            exit 1
+          fi
+          HEADS="$(echo "$RESPONSE" | jq -r '.[].head.ref')"
           if [ -z "$HEADS" ]; then
             echo "::error::A version was bumped by a direct push, not by a pull request."
             echo "::error::Releases are cut by merging a release/* branch into main."
@@ -180,6 +188,30 @@ jobs:
           else
             echo "already-released=false" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Log in to GitHub Container Registry
+        if: steps.release.outputs.is-release == 'true' && steps.existing.outputs.already-released != 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build, validate, and push container image
+        if: steps.release.outputs.is-release == 'true' && steps.existing.outputs.already-released != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: |
+          IMAGE_BASE="ghcr.io/${REPO_OWNER}/cuyo-web"
+          docker build -f deploy/Dockerfile \
+            --build-arg APP_VERSION="${VERSION}" \
+            --build-arg VITE_OTEL_ENABLED=true \
+            -t "${IMAGE_BASE}:${VERSION}" \
+            -t "${IMAGE_BASE}:latest" .
+          python3 scripts/validate_image_size.py --image "${IMAGE_BASE}:${VERSION}"
+          docker push "${IMAGE_BASE}:${VERSION}"
+          docker push "${IMAGE_BASE}:latest"
 
       - name: Create the tag and the release
         if: steps.release.outputs.is-release == 'true' && steps.existing.outputs.already-released != 'true'
