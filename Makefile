@@ -22,7 +22,7 @@
         lint-workflows lint-symlinks \
         lint-specs lint-shell check-art check-levels-upstream \
         check-version secret-scan version bump-version validate-release \
-        fetch-corpus test test-engine build \
+        fetch-corpus test test-engine test-e2e build \
         memory-presync codegraph-sync codegraph-index codegraph-status \
         mempalace-index mempalace-status openspec-sync-dropbox \
         knowledge-sync knowledge-sync-full \
@@ -140,6 +140,7 @@ help:
 	@echo "Testing and building:"
 	@echo "  make test         - Vitest suite"
 	@echo "  make test-engine  - Vitest, verbose"
+	@echo "  make test-e2e     - Build and run Playwright E2E suite (desktop + mobile)"
 	@echo "  make coverage     - Vitest under coverage, then the per-tier table"
 	@echo "  make build        - Typecheck + production bundle"
 	@echo "  make check        - lint + test + build, the same as CI"
@@ -390,6 +391,10 @@ test:
 
 test-engine:
 	@$(NPM) $(NPM_RUN) test -- --reporter=verbose
+
+test-e2e: build
+	$(AI_ECHO) "Running Playwright E2E suite..."
+	@$(NPM) $(NPM_RUN) run test:e2e
 
 # Coverage, which is a separate run from `make test` on purpose: it re-executes the
 # whole suite under the v8 instrumenter, so putting it in `make check` would tax

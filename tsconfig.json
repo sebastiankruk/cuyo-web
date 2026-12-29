@@ -20,5 +20,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["app", "engine", "render", "levels-src", "vite.config.ts"]
+  "include": ["app", "engine", "render", "levels-src", "e2e", "vite.config.ts", "playwright.config.ts"]
 }
