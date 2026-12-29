@@ -1,0 +1,36 @@
+{
+  "wing": "cuyo",
+  "scopes": [
+    "engine",
+    "render",
+    "app",
+    "levels-src",
+    "scripts",
+    "docs",
+    "openspec",
+    ".agents",
+    ".context/notes",
+    "AGENTS.md",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSING.md",
+    "ATTRIBUTION.md"
+  ],
+  "convos_scopes": [
+    ".context/ai-memory"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "coverage",
+    "public/levels",
+    ".context/upstream-cuyo",
+    "levels/upstream",
+    ".codegraph",
+    ".cuyo-mempalace",
+    "playwright-report",
+    "test-results",
+    "*.png",
+    "*.tar.gz"
+  ]
+}

@@ -19,10 +19,13 @@
 #
 # See the "AiOps Environment Mode Directive" in .agents/rules/cuyo-standards.md.
 .PHONY: help init dev dev-lan check lint lint-code lint-types lint-docs \
-        lint-workflows \
-        lint-specs lint-shell lint-workflows check-art check-levels-upstream \
+        lint-workflows lint-symlinks \
+        lint-specs lint-shell check-art check-levels-upstream \
         check-version \
         fetch-corpus test test-engine build \
+        memory-presync codegraph-sync codegraph-index codegraph-status \
+        mempalace-index mempalace-status openspec-sync-dropbox \
+        knowledge-sync knowledge-sync-full \
         preview preview-host clean distclean
 # `coverage` is in .PHONY for a concrete reason rather than as routine: vitest's default
 # `reportsDirectory` is `coverage/`, so a target named `coverage` collides with the
@@ -43,6 +46,8 @@ SHELL := /bin/bash
 # `vite preview`, which serves the production bundle from dist/, uses PREVIEW_PORT.
 PORT         ?= 5173
 PREVIEW_PORT ?= 4173
+CUYO_VERSION ?= $(shell node -p "require('./package.json').version" 2>/dev/null || echo 0.3.0)
+PYTHON       ?= python3
 
 # Detect node/npm/npx, working from shells that have not sourced nvm - IDE
 # terminals, cron, CI. Prepending the binary's own directory to PATH keeps
@@ -110,8 +115,19 @@ help:
 	@echo "  make lint-workflows - actionlint over .github/workflows"
 	@echo "  make lint-specs   - openspec validate --strict over the change"
 	@echo "  make lint-shell   - shellcheck over scripts/"
+	@echo "  make lint-symlinks - Verify agent symlinks resolve to .agents/"
 	@echo "  make check-art    - Assert no upstream artwork reached dist/"
 	@echo "  make check-version - Assert package.json and CHANGELOG.md agree"
+	@echo ""
+	@echo "Knowledge and memory:"
+	@echo "  make knowledge-sync      - Redacted agy sync + incremental CodeGraph sync"
+	@echo "  make knowledge-sync-full - Full sync including MemPalace (--wing cuyo)"
+	@echo "  make codegraph-sync      - Incremental CodeGraph symbol sync"
+	@echo "  make codegraph-index     - Full CodeGraph AST rebuild"
+	@echo "  make codegraph-status    - Show CodeGraph status"
+	@echo "  make mempalace-status    - Show MemPalace status (--wing cuyo)"
+	@echo "  make mempalace-index     - Mine scoped files into MemPalace (--wing cuyo)"
+	@echo "  make openspec-sync-dropbox - Mirror openspec/ to .context/notes/openspec/"
 	@echo "  make art-digests  - Regenerate the committed upstream-artwork digests"
 	@echo "  make fetch-corpus - Fetch upstream Cuyo, to compare the vendored levels"
 	@echo "  make picture-icons - Re-transcribe icon counts from upstream's images"
@@ -257,7 +273,39 @@ check-level-index:
 check-art-manifest:
 	@bash scripts/check-art-manifest.sh
 
-lint: lint-code lint-types lint-docs lint-specs lint-workflows
+lint-symlinks:
+	$(AI_ECHO) "Checking agent symlinks..."
+	@$(PYTHON) scripts/check_symlinks.py
+
+lint: lint-code lint-types lint-docs lint-specs lint-workflows lint-symlinks
+
+memory-presync:
+	$(AI_ECHO) "Syncing agy session transcripts -> .context/ai-memory/$(CUYO_VERSION)..."
+	@bash scripts/sync_agy_memory.sh $(CUYO_VERSION)
+
+codegraph-sync:
+	@bash scripts/codegraph.sh sync
+
+codegraph-index:
+	@bash scripts/codegraph.sh index
+
+codegraph-status:
+	@bash scripts/codegraph.sh status
+
+mempalace-index:
+	@$(PYTHON) .agents/skills/cuyo-mempalace/scripts/run_mine.py $(ARGS)
+
+mempalace-status:
+	@$(PYTHON) .agents/skills/cuyo-mempalace/scripts/get_status.py
+
+openspec-sync-dropbox:
+	@bash scripts/sync_openspec_dropbox.sh
+
+knowledge-sync: memory-presync codegraph-sync
+	$(AI_ECHO) "Fast knowledge sync complete. (Full MemPalace sync: 'make knowledge-sync-full')"
+
+knowledge-sync-full: knowledge-sync mempalace-index
+	$(AI_ECHO) "Full knowledge sync complete."
 
 # `npm audit`, failing on any high or critical advisory that `scripts/npm-audit-allowlist.json`
 # does not already have an entry for.

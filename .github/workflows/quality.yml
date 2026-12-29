@@ -191,6 +191,15 @@ jobs:
       - name: openspec validate --strict --all
         run: npx --no-install openspec validate --strict --all
 
+  symlinks:
+    name: Check agent symlinks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Verify canonical .agents symlinks
+        run: python3 scripts/check_symlinks.py
+
   test:
     name: Tests
     runs-on: ubuntu-latest

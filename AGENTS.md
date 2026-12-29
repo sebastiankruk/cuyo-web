@@ -93,11 +93,19 @@ _after_ the commit, at push, which is too late to be useful.
 
 - `make check` is what CI runs, and what to run before claiming something works.
 - `CUYO_AI_MODE=1 make check` strips banners and echoes for terser output.
+- `make lint-symlinks` verifies `.agent`, `.opencode/*`, `.github/*`, `.gemini/skills`, and
+  `.claude/skills` are relative symlinks targeting `.agents/`.
+- `scripts/codegraph.sh` (`query`, `node`, `callers`, `callees`, `impact`, `affected`) is the
+  first stop for symbol navigation before raw `grep`.
+- `make knowledge-sync` runs sanitized session transcript sync + incremental CodeGraph sync
+  (<45s, 0 LLM tokens). `make knowledge-sync-full` additionally runs MemPalace scoped strictly
+  to `--wing cuyo` (manual/off-peak only — never run automatically at session end).
+- `make openspec-sync-dropbox` mirrors `openspec/` to `.context/notes/openspec/` (Obsidian).
 - `make check-levels-upstream` diffs the committed level files against a fetched
   upstream tree, so "byte-identical to upstream" stays a checked claim. Needs
   `make fetch-corpus` once; skips with a message otherwise, and is deliberately not
   in `make check` because CI has no upstream tree.
-- `npx openspec validate --strict --all` for the change specs.
+- `npx --no-install openspec validate --strict --all` for the change specs.
 
 ## What is actually playable
 

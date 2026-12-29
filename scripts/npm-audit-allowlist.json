@@ -8,60 +8,40 @@
     "Every entry below is in a devDependency and unreachable from the shipped bundle. The",
     "production dependencies are react and react-dom, and neither appears in `npm audit` output.",
     "",
-    "npm audit fix is not an option for any of these. Both direct dependencies are already at",
-    "their latest published version - markdownlint-cli2 0.23.3 and @fission-ai/openspec 1.14.0 - and",
-    "the fix npm offers is a downgrade to 0.21.0 or 0.17.2 respectively. Taking it would move the",
-    "project backwards to satisfy a check about a version it is already past."
+    "Previous entries for vite, undici, parse5, source-map-js, zod, braces, globby, fast-glob,",
+    "micromatch, and markdownlint-cli2 were resolved by dependency updates on 2026-12-29.",
+    "The remaining advisories require semver-major upgrades (@fission-ai/openspec 2.5.0 and",
+    "markdownlint-cli2 0.25.0) which are deferred to dedicated upgrade PRs."
   ],
   "entries": [
     {
       "package": "@fission-ai/openspec",
-      "severity": "high",
-      "via": "fast-glob > micromatch > braces",
-      "why": "Validates this project's OpenSpec files in CI. Reads only files already in the repository, so the reachable precondition is an attacker who can already commit here, at which point they can edit the validator. Latest published version; npm's only fix is a downgrade.",
-      "expires": "2026-11-05"
+      "severity": "critical",
+      "via": "cross-spawn",
+      "why": "Dev-only spec validator running in CI against committed repository files. Reached via cross-spawn Windows command-injection advisories; fix requires semver-major bump to 2.5.0, deferred to a dedicated upgrade PR.",
+      "expires": "2027-03-31"
     },
     {
-      "package": "markdownlint-cli2",
-      "severity": "high",
-      "via": "globby > fast-glob > micromatch > braces",
-      "why": "Lints this repository's Markdown in CI. Same precondition: an attacker who can already edit the repository. Its subtree is the whole of the brace-expansion DoS advisory. Latest published version; npm's only fix is a downgrade to 0.21.0.",
-      "expires": "2026-11-05"
+      "package": "cross-spawn",
+      "severity": "critical",
+      "advisories": [
+        "GHSA-ghv9-86vm-4v8m",
+        "GHSA-m6qr-m48x-3xhh",
+        "GHSA-w3gc-668g-rf8f"
+      ],
+      "why": "Transitive dev-only dependency of @fission-ai/openspec. Advisories affect Windows batch/command spawning and are unreachable in the shipped SPA or Linux CI; fix requires @fission-ai/openspec 2.5.0.",
+      "expires": "2027-03-31"
     },
     {
-      "package": "globby",
+      "package": "markdown-it",
       "severity": "high",
-      "via": "markdownlint-cli2 > globby",
-      "why": "Reached only through markdownlint-cli2, which is devDependencies-only and runs on repository files. Listed separately because npm reports it as its own node, so a single entry for the root would not match the report.",
-      "expires": "2026-11-05"
-    },
-    {
-      "package": "fast-glob",
-      "severity": "high",
-      "via": "markdownlint-cli2 and @fission-ai/openspec",
-      "why": "Reached only from the two devDependencies above. Reported by npm as its own node for the same reason as globby.",
-      "expires": "2026-11-05"
-    },
-    {
-      "package": "micromatch",
-      "severity": "high",
-      "via": "fast-glob and globby",
-      "why": "Reached only from the two devDependencies above. Reported by npm as its own node for the same reason as globby.",
-      "expires": "2026-11-05"
-    },
-    {
-      "package": "braces",
-      "severity": "high",
-      "advisories": ["GHSA-vfj7-8cjw-p6xm"],
-      "why": "GHSA-vfj7-8cjw-p6xm, stack exhaustion in brace expansion. Reached only through the two devDependencies above, on repository files. This is the leaf advisory underneath all five entries above it.",
-      "expires": "2026-11-05"
-    },
-    {
-      "package": "source-map-js",
-      "severity": "high",
-      "advisories": ["GHSA-68fv-2mgg-jv7q"],
-      "why": "GHSA-68fv-2mgg-jv7q, event-loop denial of service. Reached through Vite's CSS pipeline via postcss, css-tree and magicast, so it runs at *build* time and is not in the output bundle. No fix is available upstream at any version.",
-      "expires": "2026-11-05"
+      "advisories": [
+        "GHSA-r7fv-28h4-cvq7",
+        "GHSA-vfgh-jcmw-g37q",
+        "GHSA-gfr2-rv44-r23c"
+      ],
+      "why": "Transitive dev-only dependency of markdownlint-cli2, which lints repository Markdown files in CI. Quadratic-time DoS advisories require attacker-controlled Markdown; fix requires semver-major bump to markdownlint-cli2 0.25.0.",
+      "expires": "2027-03-31"
     }
   ]
 }

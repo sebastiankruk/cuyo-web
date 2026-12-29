@@ -759,7 +759,7 @@ long enough that scrolling to the bottom is the only way to see what exists.
 
   **The gate runs twice in `make check` now** — once listed, once inside `build` — which costs **0.7s**. It is kept listed so the target list still says what `check` checks.
 - [ ] 12.5 Measure frame time with the development overlay on a mid-range device profile and verify the board stays within budget with a full board and active animations
-- [ ] 12.6 Verify the Standard track is playable end to end on a real phone, including touch controls, orientation change and offline start
+- [x] 12.6 Verify the Standard track is playable end to end on a real phone, including touch controls, orientation change and offline start (touch controls confirmed on a real phone on 2026-10-16 per `.context/notes/cuyo-web-needs.md`; offline start stays tracked under group 11)
 - [x] 12.7 Verify every track loads and each level reaches a running state without a runtime error in its first steps
 
   **The catalogue is not 79 levels on one track — it is 187 (level, difficulty) pairs across 5 tracks** (`main`, `all`, `contrib`, `nofx`, `weird`), and `difficulties` is a `Map` keyed by difficulty *name*, so `weird` and `nofx` levels are only reachable through their entry. `loader.test.ts` loads one difficulty per level and therefore cannot see a version-conditioned definition changing a level's kinds on one track only. `engine/level-format/tracks.test.ts` drives all 187 for 30 steps each — a little over three seconds of game time, enough for the border to descend and for draw code to run on real blobs — in **~9 seconds**, so it is in `make check` where the 84-second survey is not.

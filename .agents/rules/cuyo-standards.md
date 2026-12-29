@@ -146,9 +146,19 @@ above.
 **Add a check to CI and to `make lint` in the same commit.** A gate that exists in
 only one of the two is either dead weight or a surprise.
 
-## OpenSpec
+## OpenSpec and Knowledge Tooling
 
 Planning lives in `openspec/`, in git, and is canonical. `.agents/` holds the
 skills, workflows and these rules as the single source of truth; every other
-tool directory (`.opencode/`, `.github/`, `.gemini/`, `.agent`) contains only
-relative symlinks into it. Do not add a second copy of a skill or workflow.
+tool directory (`.opencode/`, `.github/`, `.gemini/`, `.claude/`, `.agent`)
+contains only relative symlinks into it, checked by `make lint-symlinks`
+(`scripts/check_symlinks.py`). Do not add a second copy of a skill or workflow.
+
+- **CodeGraph first**: Use `scripts/codegraph.sh` (`query`, `node`, `impact`,
+  `callers`, `callees`, `affected`) before broad `grep` across source files.
+- **MemPalace isolation**: All MemPalace operations are strictly pinned to
+  `--wing cuyo` using `.cuyo-mempalace-scope.json`. Never collide with `iqoqo`
+  or `paiku`. Do not run full MemPalace mining automatically at session close.
+- **Sync targets**: Use `make openspec-sync-dropbox` to mirror `openspec/` to
+  `.context/notes/openspec/`, and `make knowledge-sync` for fast post-session
+  transcript redaction + CodeGraph sync.

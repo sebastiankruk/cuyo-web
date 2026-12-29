@@ -6,21 +6,29 @@ reasoning behind the sequence.
 
 ## Where we are
 
-108 of 173 tasks. Two groups are done, and the difference matters:
+123 of 173 tasks. Eight groups are complete (1–5, 13, 14, and 15):
 
-|                  Group |       | What it means                                                       |
-| ---------------------- | ----- | ------------------------------------------------------------------- |
-|           1. Toolchain |  done | Node, TypeScript, `make check` as the single gate, CI.              |
-|        2. Level format |  done | The `.ld` language, parsed and compiled against all 79 real levels. |
-|           5. Game core | 20/20 | The rules: falling, connections, explosions, greys, border.         |
-|        14. Lint and CI | 16/20 | Code, docs, shell, spec and workflow linting; ten CI jobs.          |
-|           13. Coverage |   5/8 | Floors set and measured; DOM-environment tests outstanding.         |
-|           6. Catalogue |  7/12 | Loadable, gated, tracked, introduced — and now visible.             |
-|        7. Presentation |  3/14 | Colours, hex, mirror and explosions verified; draw-op order is not. |
-|       12. Verification |   3/8 | One real level played to a win and a loss; Cual still unwired.      |
-| 15. Wiring the runtime |   3/7 | Code extracted, carried, and stored per blob; still not run.        |
+|                  Group |       | What it means                                                        |
+| ---------------------- | ----- | -------------------------------------------------------------------- |
+|           1. Toolchain |  5/5  | Node, TypeScript, `make check` as the single gate, CI.               |
+|        2. Level format | 15/15 | The `.ld` language, parsed and compiled against all 79 real levels.  |
+|   3. Cual foundations  | 10/10 | Lexer, parser, AST, constants, and slot allocation.                  |
+|    4. Cual execution   | 18/18 | Expressions, statements, calls, scoped blocks, and neighbour reads.  |
+|           5. Game core | 20/20 | The rules: falling, connections, explosions, greys, border.          |
+|           6. Catalogue |  7/12 | Loadable, gated, tracked, pictured, and visible; filters remain.     |
+|        7. Presentation |  3/14 | Colours, hex, mirror and explosions verified; draw-op order is not.  |
+|         8. Art pipeline|  0/10 | Parked — keeping generated perceptual-distance artwork for now.      |
+|   9. Application shell |  2/8  | Level select and rules dialog done; menus, pause, settings remain.   |
+|  10. Mobile experience |  1/12 | Touch steering/drop/rotate baseline done; polish and audio remain.   |
+|  11. PWA & persistence |  0/6  | Untouched: manifest, service worker, offline precache.               |
+|       12. Verification |  7/8  | Corpus, tracks, build gate, phone touch done; 12.5 frame-time open.  |
+|           13. Coverage |  8/8  | Floors enforced in CI and DOM tests mounted.                         |
+|        14. Lint and CI | 20/20 | Code, docs, shell, spec, workflow, audit, licence, formatting gates. |
+| 15. Wiring the runtime |  7/7  | Code extracted, carried, stored per blob, and wired to stepping.     |
 
-Everything else is untouched: 8 (art), 9 (shell), 10 (mobile), 11 (PWA).
+The remaining work is mostly player-facing UI (groups 6, 7, 9, 10, 11) plus
+device frame-time measurement (12.5). Group 8 (custom artwork) is intentionally
+parked per `.context/notes/cuyo-web-needs.md`.
 
 **Group 7 is 3/14 and the number understates the code, not the work.** The reconciliation
 note called it "honestly 0/14 by that bar", and three of those tasks turned out to be

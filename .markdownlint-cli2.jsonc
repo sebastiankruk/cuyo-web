@@ -31,8 +31,13 @@
     "**/.agents/**",
     "**/.agent/**",
     "**/.gemini/**",
+    "**/.claude/**",
     "**/.opencode/**",
     "**/.github/**",
+    "**/.codegraph/**",
+    "**/.cuyo-mempalace/**",
+    "**/playwright-report/**",
+    "**/test-results/**",
     "**/openspec/changes/**"
   ]
 }
