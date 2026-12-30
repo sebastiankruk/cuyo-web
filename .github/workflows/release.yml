@@ -213,6 +213,27 @@ jobs:
           docker push "${IMAGE_BASE}:${VERSION}"
           docker push "${IMAGE_BASE}:latest"
 
+      - name: Set up Java 21 for Android APK build
+        if: steps.release.outputs.is-release == 'true' && steps.existing.outputs.already-released != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build offline Android debug APK
+        if: steps.release.outputs.is-release == 'true' && steps.existing.outputs.already-released != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          npm ci --no-audit --no-fund
+          bash scripts/copy-level-data.sh
+          npm run build
+          node scripts/sync-android-icons.mjs
+          npx cap sync android
+          (cd android && chmod +x gradlew && ./gradlew assembleDebug)
+          cp android/app/build/outputs/apk/debug/app-debug.apk "/tmp/cuyo-v${VERSION}-android-debug.apk"
+          ls -lh "/tmp/cuyo-v${VERSION}-android-debug.apk"
+
       - name: Create the tag and the release
         if: steps.release.outputs.is-release == 'true' && steps.existing.outputs.already-released != 'true'
         env:
@@ -224,6 +245,7 @@ jobs:
           # quick merges produce two releases claiming the same version from different
           # commits, and the tag silently points at the wrong one.
           gh release create "v${VERSION}" \
+            "/tmp/cuyo-v${VERSION}-android-debug.apk" \
             --title "v${VERSION}" \
             --notes-file /tmp/notes.md \
             --target "${GITHUB_SHA}" \

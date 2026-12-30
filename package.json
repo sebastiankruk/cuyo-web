@@ -25,12 +25,15 @@
     "lint:workflows": "node scripts/check-workflows.mjs"
   },
   "dependencies": {
+    "@capacitor/core": "^7.6.11",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/cli": "^7.6.11",
     "@eslint/js": "^10.0.1",
-    "@fission-ai/openspec": "^1.14.0",
+    "@fission-ai/openspec": "1.14.0",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.3",
     "@types/react": "^19.3.0",

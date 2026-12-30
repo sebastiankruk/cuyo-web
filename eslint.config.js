@@ -13,6 +13,8 @@ export default tseslint.config(
       ".cuyo-mempalace/**",
       "playwright-report/**",
       "test-results/**",
+      "android/**",
+      "dist-android/**",
     ],
   },
   js.configs.recommended,

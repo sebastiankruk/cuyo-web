@@ -40,3 +40,12 @@ coverage/
 playwright-report/
 test-results/
 
+# Android / Capacitor build artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/public/
+android/local.properties
+android/capacitor-cordova-android-plugins/
+dist-android/
+

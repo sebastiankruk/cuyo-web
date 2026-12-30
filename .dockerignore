@@ -8,6 +8,8 @@ coverage
 playwright-report
 test-results
 public/levels
+android
+dist-android
 .env
 .env.*
 !.env.example
