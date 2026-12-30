@@ -215,7 +215,7 @@ jobs:
 
       - name: Set up Java 21 for Android APK build
         if: steps.release.outputs.is-release == 'true' && steps.existing.outputs.already-released != 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
