@@ -7,8 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build:levels": "node --experimental-transform-types --disable-warning=ExperimentalWarning levels-src/validate-levels.ts",
-    "build": "npm run build:levels && tsc --noEmit && vite build",
-    "build:terse": "npm run build:levels && tsc --noEmit --pretty false && vite build --logLevel warn",
+    "build": "npm run build:levels && tsc --noEmit && vite build && node scripts/build-sw.mjs",
+    "build:terse": "npm run build:levels && tsc --noEmit --pretty false && vite build --logLevel warn && node scripts/build-sw.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

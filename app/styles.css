@@ -114,6 +114,22 @@ button::-moz-focusring {
   display: none;
 }
 
+.updateBanner {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
 .shell__back {
   margin-bottom: 0.75rem;
 }

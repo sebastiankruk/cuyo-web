@@ -733,12 +733,12 @@ long enough that scrolling to the bottom is the only way to see what exists.
 
 ## 11. PWA and Persistence
 
-- [ ] 11.1 Add the web app manifest with name, icons, theme colours and display mode, and verify the install prompt is offered
-- [ ] 11.2 Implement the generated precache list and a cache-first service worker, and verify a cold offline load serves the shell and all level data
-- [ ] 11.3 Version the cache name from the build hash with skipWaiting and clients.claim, and verify a redeploy does not strand a stale bundle
-- [ ] 11.4 Implement the versioned local-storage layer for settings, completion records and best scores, and verify values persist across a reload
-- [ ] 11.5 Implement the corrupt-data fallback so unreadable storage yields defaults, and verify the game still launches
-- [ ] 11.6 Verify the installed game launches and plays with the network disabled and issues no requests at runtime
+- [x] 11.1 Add the web app manifest with name, icons, theme colours and display mode, and verify the install prompt is offered
+- [x] 11.2 Implement the generated precache list and a cache-first service worker, and verify a cold offline load serves the shell and all level data
+- [x] 11.3 Version the cache name from the build hash with skipWaiting and clients.claim, and verify a redeploy does not strand a stale bundle
+- [x] 11.4 Implement the versioned local-storage layer for settings, completion records and best scores, and verify values persist across a reload
+- [x] 11.5 Implement the corrupt-data fallback so unreadable storage yields defaults, and verify the game still launches
+- [x] 11.6 Verify the installed game launches and plays with the network disabled and issues no requests at runtime
 
 ## 12. Verification
 
