@@ -712,17 +712,17 @@ long enough that scrolling to the bottom is the only way to see what exists.
 
 ## 10. Mobile Experience
 
-- [ ] 10.1 Implement the shared intent stream (left, right, turn, fastDrop) that touch, mouse and keyboard all feed, and verify all three produce identical behaviour
-- [ ] 10.2 Implement on-screen controls with delayed auto-repeat and cancel-on-opposite, and verify the documented hold behaviour
-- [ ] 10.3 Implement drag-to-steer and tap-to-rotate gestures with pointer capture, and verify a drag moves the piece by the drag distance and a tap rotates
-- [ ] 10.4 Implement swipe-down fast drop, and verify it engages for the gesture duration only
-- [ ] 10.5 Implement the one-handed control layout positioned in the lower thumb zone, and verify on a portrait phone viewport
-- [ ] 10.6 Implement responsive layout for portrait and landscape across phone and tablet sizes, and verify nothing is clipped and no horizontal scrolling occurs when rotating mid-game
-- [ ] 10.7 Implement safe-area inset handling so controls clear notches and gesture bars, and verify with a simulated inset
-- [ ] 10.8 Implement keyboard controls including Escape opening pause, and verify on a desktop viewport
-- [ ] 10.9 Implement the portrait-lock preference that requests orientation on start, and verify both enabled and disabled states
-- [ ] 10.10 Implement the reduced-motion option suppressing non-essential animation while preserving gameplay information, and verify blob idle animations and menu transitions are suppressed
-- [ ] 10.11 Implement audio setup deferred to the first user gesture with mute and volume controls, and verify silence before the gesture and sound after it
+- [x] 10.1 Implement the shared intent stream (left, right, turn, fastDrop) that touch, mouse and keyboard all feed, and verify all three produce identical behaviour
+- [x] 10.2 Implement on-screen controls with delayed auto-repeat and cancel-on-opposite, and verify the documented hold behaviour
+- [x] 10.3 Implement drag-to-steer and tap-to-rotate gestures with pointer capture, and verify a drag moves the piece by the drag distance and a tap rotates
+- [x] 10.4 Implement swipe-down fast drop, and verify it engages for the gesture duration only
+- [x] 10.5 Implement the one-handed control layout positioned in the lower thumb zone, and verify on a portrait phone viewport
+- [x] 10.6 Implement responsive layout for portrait and landscape across phone and tablet sizes, and verify nothing is clipped and no horizontal scrolling occurs when rotating mid-game
+- [x] 10.7 Implement safe-area inset handling so controls clear notches and gesture bars, and verify with a simulated inset
+- [x] 10.8 Implement keyboard controls including Escape opening pause, and verify on a desktop viewport
+- [x] 10.9 Implement the portrait-lock preference that requests orientation on start, and verify both enabled and disabled states
+- [x] 10.10 Implement the reduced-motion option suppressing non-essential animation while preserving gameplay information, and verify blob idle animations and menu transitions are suppressed
+- [x] 10.11 Implement audio setup deferred to the first user gesture with mute and volume controls, and verify silence before the gesture and sound after it
 - [x] 10.12 Verify the rules dialog of 9.8 on a portrait phone: readable at the smaller size, reachable with one thumb, and that pausing covers the case where it is opened mid-fall
 
   Verified on a phone against `f052ecb` before #7 merged: the smaller face reads, the

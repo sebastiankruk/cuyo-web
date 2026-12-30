@@ -99,8 +99,10 @@ button::-moz-focusring {
 .shell {
   max-width: 46rem;
   margin: 0 auto;
-  padding: max(1.25rem, env(safe-area-inset-top)) 1rem
-    max(1.25rem, env(safe-area-inset-bottom));
+  padding: max(1.25rem, env(safe-area-inset-top))
+    max(1rem, env(safe-area-inset-right))
+    max(1.25rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
 }
 
 .playHost,
@@ -303,7 +305,9 @@ button::-moz-focusring {
    */
   overflow: hidden;
   padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-left: env(safe-area-inset-left);
 }
 
 .play__hud {
@@ -632,6 +636,32 @@ button::-moz-focusring {
   .pad--wide {
     font-size: 0.9rem;
   }
+
+  .play[data-handedness="left"] {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .play[data-handedness="left"] .play__controls {
+    grid-column: 1;
+    padding: 0.5rem 0.25rem 0.5rem 0.9rem;
+  }
+
+  .play[data-handedness="left"] .play__board {
+    grid-column: 2;
+  }
+}
+
+/* Portrait left-handed flip puts Fast/Rotate toward the left thumb zone. */
+.play[data-handedness="left"] .play__controls .pad:nth-child(4) {
+  order: -1;
+}
+
+/* Reduced motion suppresses non-essential transitions and animations (10.10). */
+[data-reduced-motion="true"],
+[data-reduced-motion="true"] * {
+  transition-duration: 0.001ms !important;
+  animation-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
 }
 
 /*
