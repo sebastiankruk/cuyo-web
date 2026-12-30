@@ -10,6 +10,27 @@ something a player can tell.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-30
+
+### Added
+
+- **Original flat-vector geometric art across all 79 levels:** every blob kind now
+  has its own silhouette and crisp inner geometric motif (12 silhouettes × 18 motifs =
+  216 unique shape pairs), ensuring zero shape collisions even on high-kind levels
+  such as _Gaudy balls_ (`bunt.ld`, 153 kinds) and _PowerUps and -Downs_
+  (`bonimali.ld`, 42 kinds).
+- **Seamless square, hex and tiling compositors:** connected tiles fuse cleanly with
+  countable edge seams across square (`schema16`, `schema5`, `schema4`,
+  `schemaDiag16`, `schemaDiag2`), hex (`schemaHex4`, `schemaHex8`), and tessellation
+  overrides (`kacheln4`, `kacheln6`, `kacheln5`, `kachelnR`), while goal and grey
+  markers keep uncluttered centre symbols.
+- **New brand identity & README graphics:** installed Nano Banana generated app icon
+  across all PWA sizes and Android launcher mipmap densities (with `72%` safe-zone
+  maskable padding on `#10131a`), added the hero banner and 3-panel gameplay feature
+  strip to `README.md`, and stored the social preview card in `docs/images/`.
+- **Growth skill and icon ingestion tooling:** added `cuyo-growth-strategist` skill,
+  copy-ready prompts in `docs/brand-prompts.md`, and `make ingest-brand-icon`.
+
 ## [0.6.0] - 2026-12-30
 
 ### Added
@@ -257,7 +278,8 @@ The first version that plays the real game.
 - No menus, pause, settings, audio, progress saving or offline play.
 - Levels with a Cual block (`rollenspiel.ld` and others) ignore it.
 
-[Unreleased]: https://github.com/sebastiankruk/cuyo-web/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/sebastiankruk/cuyo-web/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.3.0...v0.4.0
