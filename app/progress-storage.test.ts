@@ -25,10 +25,12 @@ import {
 import { hasSeen } from "../engine/progress/introductions.ts";
 import {
   PROGRESS_KEY,
+  MAX_RECENT_PLAYS,
   completeAndStore,
   emptyState,
   markIntroductionSeen,
   readState,
+  recordRecentPlay,
   writeState,
   type KeyValueStore,
 } from "./progress-storage.ts";
@@ -334,5 +336,26 @@ describe("which introductions have been read", () => {
   it("still returns the new state when the write is refused", () => {
     const state = markIntroductionSeen("Kugel", hostileStore("set"));
     expect(hasSeen(state.seen, "Kugel")).toBe(true);
+  });
+});
+
+describe("recently played levels", () => {
+  it("deduplicates newest first, caps list length, and defaults corrupt data to empty", () => {
+    const store = fakeStore();
+    recordRecentPlay("Alpha", store);
+    recordRecentPlay("Beta", store);
+    recordRecentPlay("Alpha", store);
+    expect(readState(store).recent).toEqual(["Alpha", "Beta"]);
+
+    for (let i = 0; i < MAX_RECENT_PLAYS + 5; i++) {
+      recordRecentPlay(`Level${i}`, store);
+    }
+    expect(readState(store).recent.length).toBe(MAX_RECENT_PLAYS);
+    expect(readState(store).recent[0]).toBe(`Level${MAX_RECENT_PLAYS + 4}`);
+
+    const bad = fakeStore({
+      [PROGRESS_KEY]: JSON.stringify({ version: 1, records: {}, recent: "nope" }),
+    });
+    expect(readState(bad).recent).toEqual([]);
   });
 });

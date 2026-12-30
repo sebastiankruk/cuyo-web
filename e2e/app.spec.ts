@@ -148,4 +148,16 @@ test.describe("cuyo-web end-to-end", () => {
     await expect(standard.getByText("420")).toBeVisible();
     await expect(standard.getByRole("button", { name: "Play Farming" })).toBeVisible();
   });
+
+  test("filters catalogue by search, view mode and shows inline track progress", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Level Select" }).click();
+    await page.getByRole("searchbox", { name: "Search levels" }).fill("Noseballs");
+    await expect(page.locator("section.track").first().locator(".levelCard")).toHaveCount(1);
+    await page.getByRole("searchbox", { name: "Search levels" }).fill("");
+    await page.locator(".track__progressBtn").first().click();
+    await expect(page.locator(".track__inlineProgress")).toBeVisible();
+    await page.getByRole("button", { name: "Completion" }).click();
+    await expect(page.locator("section.track").first()).toContainText("Unlocked");
+  });
 });
