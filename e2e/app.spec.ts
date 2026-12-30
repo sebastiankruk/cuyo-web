@@ -160,4 +160,31 @@ test.describe("cuyo-web end-to-end", () => {
     await page.getByRole("button", { name: "Completion" }).click();
     await expect(page.locator("section.track").first()).toContainText("Unlocked");
   });
+
+  test("fits portrait, landscape, tablet and desktop with zero overflow and Escape pauses", async ({
+    page,
+  }) => {
+    const viewports = [
+      { width: 390, height: 844 },
+      { width: 844, height: 390 },
+      { width: 768, height: 1024 },
+      { width: 1280, height: 800 },
+    ];
+    await page.goto("/");
+    await page.getByRole("button", { name: "Play Noseballs" }).click();
+    await page.getByRole("button", { name: "Start" }).click();
+    await expect(page.locator("canvas.play__canvas")).toBeVisible();
+
+    for (const vp of viewports) {
+      await page.setViewportSize(vp);
+      await page.waitForTimeout(100);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow, `overflow at ${vp.width}x${vp.height}`).toBeLessThanOrEqual(0);
+    }
+
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".play__overlay--pause")).toBeVisible();
+  });
 });

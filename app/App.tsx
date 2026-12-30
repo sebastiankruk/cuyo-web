@@ -42,6 +42,7 @@ import {
   writeSettings,
 } from "./settings-storage.ts";
 import type { Settings } from "./settings-storage.ts";
+import { syncPortraitLock } from "./orientation.ts";
 import {
   currentScreen,
   initialRouter,
@@ -236,6 +237,10 @@ export function App() {
   const showPlay =
     activeGame !== null && (screen === "playing" || screen === "paused");
 
+  useEffect(() => {
+    void syncPortraitLock(showPlay && settings.portraitLock);
+  }, [settings.portraitLock, showPlay]);
+
   return (
     <div
       className="appRoot"
@@ -265,6 +270,8 @@ export function App() {
             reducedMotion={settings.reducedMotion}
             leftHanded={settings.leftHanded}
             showDevOverlay={settings.devOverlay}
+            muted={settings.muted}
+            volume={settings.volume}
           />
         </div>
       )}

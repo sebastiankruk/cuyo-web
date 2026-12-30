@@ -6,7 +6,7 @@ reasoning behind the sequence.
 
 ## Where we are
 
-127 of 173 tasks. Eight groups are complete (1–5, 13, 14, and 15):
+159 of 173 tasks. Thirteen groups are complete (1–7, 9, 10, 12–15):
 
 |                  Group |       | What it means                                                        |
 | ---------------------- | ----- | -------------------------------------------------------------------- |
@@ -15,20 +15,19 @@ reasoning behind the sequence.
 |   3. Cual foundations  | 10/10 | Lexer, parser, AST, constants, and slot allocation.                  |
 |    4. Cual execution   | 18/18 | Expressions, statements, calls, scoped blocks, and neighbour reads.  |
 |           5. Game core | 20/20 | The rules: falling, connections, explosions, greys, border.          |
-|           6. Catalogue |  7/12 | Loadable, gated, tracked, pictured, and visible; filters remain.     |
-|        7. Presentation |  5/14 | Colours, hexflip, mirror, explosions, draw-op order, fallback icon.  |
+|           6. Catalogue | 12/12 | Collapsible sections, search, author filter, views, track progress.  |
+|        7. Presentation | 14/14 | Cache, preview, border trim, messages, breakdown, bundled font.      |
 |         8. Art pipeline|  2/10 | 8.7 (art check) and 8.9 (SPDX) done; custom art remains parked.      |
-|   9. Application shell |  2/8  | Level select and rules dialog done; menus, pause, settings remain.   |
-|  10. Mobile experience |  1/12 | Touch steering/drop/rotate baseline done; polish and audio remain.   |
-|  11. PWA & persistence |  0/6  | Untouched: manifest, service worker, offline precache.               |
-|       12. Verification |  7/8  | Corpus, tracks, build gate, phone touch done; 12.5 frame-time open.  |
+|   9. Application shell |  8/8  | Main menu, router, GameStore, pause, settings, dev overlay, rules.   |
+|  10. Mobile experience | 12/12 | Unified intents, responsive layout, safe-areas, audio SFX.           |
+|  11. PWA & persistence |  0/6  | Untouched (skipped for now): manifest, service worker, precache.     |
+|       12. Verification |  8/8  | Corpus, tracks, build gate, phone touch, and frame-time verified.    |
 |           13. Coverage |  8/8  | Floors enforced in CI and DOM tests mounted.                         |
 |        14. Lint and CI | 20/20 | Code, docs, shell, spec, workflow, audit, licence, formatting gates. |
 | 15. Wiring the runtime |  7/7  | Code extracted, carried, stored per blob, and wired to stepping.     |
 
-The remaining work is mostly player-facing UI (groups 6, 7, 9, 10, 11) plus
-device frame-time measurement (12.5). Group 8 (custom artwork) is intentionally
-parked per `.context/notes/cuyo-web-needs.md`.
+Only Group 8 (custom artwork, parked) and Group 11 (PWA offline install, skipped
+for now) remain open.
 
 **Group 7 is 3/14 and the number understates the code, not the work.** The reconciliation
 note called it "honestly 0/14 by that bar", and three of those tasks turned out to be

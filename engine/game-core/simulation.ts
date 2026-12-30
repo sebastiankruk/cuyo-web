@@ -663,6 +663,16 @@ export class Simulation {
     this.fall = { ...this.fall, fast: !this.fall.fast };
   }
 
+  /**
+   * Explicitly sets fast falling for the duration of a hold or swipe-down
+   * gesture (task 10.4). Returns true when a falling piece was updated.
+   */
+  setFast(fast: boolean): boolean {
+    if (this.fall === null) return false;
+    this.fall = { ...this.fall, fast };
+    return true;
+  }
+
   // ------------------------------------------------------------------- step
 
   /** Advances the simulation by one 80 ms step. */

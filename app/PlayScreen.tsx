@@ -33,12 +33,14 @@ import {
 } from "virtual:build-stamp";
 import {
   NO_TOUCH,
-  applyGesture,
   moveTouch,
   pressTouch,
   releaseTouch,
 } from "./gestures.ts";
 import type { TouchState } from "./gestures.ts";
+import { applyIntent, intentForGesture, intentForKey } from "./intent.ts";
+import type { Intent } from "./intent.ts";
+import { SoundEngine } from "./audio.ts";
 import { goalSummary, goalSummaryLines } from "./goals.ts";
 import { HoldRepeat, actionForKey } from "./hold-repeat.ts";
 import type { HeldAction } from "./hold-repeat.ts";
@@ -102,6 +104,8 @@ interface Props {
   reducedMotion?: boolean;
   leftHanded?: boolean;
   showDevOverlay?: boolean;
+  muted?: boolean;
+  volume?: number;
 }
 
 const PREVIEW_CELL_PX = 20;
@@ -127,11 +131,16 @@ export function PlayScreen({
   reducedMotion,
   leftHanded = false,
   showDevOverlay = true,
+  muted = false,
+  volume = 0.7,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewRef = useRef<HTMLCanvasElement | null>(null);
   const messageRef = useRef<MessageWipeState>(NO_MESSAGE);
   const loopRef = useRef<GameLoop | null>(null);
+  const soundRef = useRef<SoundEngine | null>(null);
+  if (soundRef.current === null) soundRef.current = new SoundEngine();
+  const sound = soundRef.current;
   /**
    * The held-key machine, in a ref because it outlives renders and must not be rebuilt.
    *
@@ -176,6 +185,40 @@ export function PlayScreen({
   const reducedMotionRef = useRef(effectiveReducedMotion);
   reducedMotionRef.current = effectiveReducedMotion;
 
+  useEffect(() => {
+    sound.setMuted(muted);
+    sound.setVolume(volume);
+  }, [sound, muted, volume]);
+
+  const dispatchIntent = useCallback(
+    (intent: Intent): boolean => {
+      sound.unlock();
+      const target = {
+        moveLeft: () => sim.moveLeft(),
+        moveRight: () => sim.moveRight(),
+        rotate: () => sim.rotate(),
+        setFast: (f: boolean) => sim.setFast(f),
+        toggleFast: () => sim.toggleFast(),
+        onPause: () => {
+          if (paused && onResume !== undefined) onResume();
+          else if (!paused && onPause !== undefined) onPause();
+          else onExit();
+        },
+        onRestart: () => {
+          if (onRestart !== undefined) onRestart();
+          else setRunId((n) => n + 1);
+        },
+      };
+      const applied = applyIntent(target, intent);
+      if (applied) {
+        if (intent === "left" || intent === "right") sound.play("move");
+        else if (intent === "rotate") sound.play("rotate");
+      }
+      return applied;
+    },
+    [sim, sound, paused, onPause, onResume, onExit, onRestart],
+  );
+
   const release = useCallback(() => {
     held.current.clear();
   }, []);
@@ -184,33 +227,22 @@ export function PlayScreen({
 
   const hold = useCallback(
     (dir: -1 | 1) => {
-      // **Applied by the machine, not by a timer.** The touch buttons press and the keyboard
-      // releases feed the same `HoldRepeat`, so the on-screen left button and the arrow key repeat
-      // identically — which they did not before, because the touch path had its own `setInterval`
-      // and the keyboard path had none at all.
-      for (const event of held.current.press(performance.now(), dir === -1 ? "left" : "right")) {
-        if (event.action === "left") sim.moveLeft();
-        else sim.moveRight();
+      sound.unlock();
+      for (const event of held.current.press(
+        performance.now(),
+        dir === -1 ? "left" : "right",
+      )) {
+        dispatchIntent(event.action);
       }
     },
-    [sim],
+    [sound, dispatchIntent],
   );
 
-  /**
-   * One repeat per frame, driven from the frame loop's own listener.
-   *
-   * **In the loop rather than in an interval**, because the loop is already the thing that knows
-   * what time it is and already stops when the game is paused. An interval would keep firing while
-   * the dialog is open, and would need its own lifecycle to stop — which is how the old version
-   * ended up with a `heldTimers` ref whose only job was cleaning up after itself.
-   */
   const applyAction = useCallback(
     (action: HeldAction): void => {
-      if (action === "left") sim.moveLeft();
-      else if (action === "right") sim.moveRight();
-      else sim.rotate();
+      dispatchIntent(action);
     },
-    [sim],
+    [dispatchIntent],
   );
 
   const drainHeld = useCallback(() => {
@@ -283,6 +315,8 @@ export function PlayScreen({
     messageRef.current = NO_MESSAGE;
 
     let lastFrameAt = performance.now();
+    let prevPhase = sim.phase;
+    let prevHadFall = sim.fall !== null;
     const previewCtx = previewRef.current?.getContext("2d") ?? null;
     if (previewCtx !== null) renderNextPiece(previewCtx, sim, PREVIEW_CELL_PX);
 
@@ -290,6 +324,21 @@ export function PlayScreen({
       const now = performance.now();
       const deltaMs = Math.max(0, now - lastFrameAt);
       lastFrameAt = now;
+      if (s.playedSamples.length > 0) {
+        sound.play("sample");
+        s.playedSamples.length = 0;
+      }
+      if (s.phase !== prevPhase) {
+        if (s.phase === "exploding") sound.play("explode", s.chainReaction ? 2 : 0);
+        else if (s.phase === "won") sound.play("win");
+        else if (s.phase === "lost") sound.play("lose");
+        prevPhase = s.phase;
+      }
+      const hasFall = s.fall !== null;
+      if (prevHadFall && !hasFall && s.phase !== "won" && s.phase !== "lost") {
+        sound.play("land");
+      }
+      prevHadFall = hasFall;
       messageRef.current = advanceMessageWipe(
         messageRef.current,
         s.message,
@@ -316,7 +365,7 @@ export function PlayScreen({
       held.current.clear();
       loopRef.current = null;
     };
-  }, [sim, store, drainHeld]);
+  }, [sim, store, sound, drainHeld]);
 
   // Pause the loop while the dialog or pause menu is open.
   //
@@ -369,9 +418,11 @@ export function PlayScreen({
     // first event and again on release: swipes appeared to rotate, and taps rotated
     // twice.
     let touch: TouchState = NO_TOUCH;
+    let fastByGesture = false;
 
     const onDown = (e: PointerEvent): void => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
+      sound.unlock();
       touch = pressTouch({ x: e.offsetX, y: e.offsetY });
       canvas.setPointerCapture(e.pointerId);
     };
@@ -383,12 +434,23 @@ export function PlayScreen({
           cellSize: sizeRef.current,
         },
       );
-      // Applied, the anchor follows the finger; refused, it stays where it was. The
-      // tracker offers both states because only applying it can say which happened.
-      touch = applyGesture(sim, result.gesture) ? result.state : result.held;
+      const intents = intentForGesture(result.gesture);
+      let applied = false;
+      for (const intent of intents) {
+        if (intent === "fastStart") fastByGesture = true;
+        if (dispatchIntent(intent)) applied = true;
+      }
+      // Applied, the anchor follows the finger; refused, it stays where it was.
+      touch = applied ? result.state : result.held;
     };
     const onUp = (e: PointerEvent): void => {
-      applyGesture(sim, releaseTouch(touch).gesture);
+      if (fastByGesture) {
+        dispatchIntent("fastStop");
+        fastByGesture = false;
+      }
+      for (const intent of intentForGesture(releaseTouch(touch).gesture)) {
+        dispatchIntent(intent);
+      }
       touch = NO_TOUCH;
       if (canvas.hasPointerCapture(e.pointerId)) {
         canvas.releasePointerCapture(e.pointerId);
@@ -405,45 +467,29 @@ export function PlayScreen({
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onUp);
     };
-  }, [sim]);
+  }, [sound, dispatchIntent]);
 
   // Keyboard, so the game is playable on a desktop too.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // **`e.repeat` is passed through, and it is the whole point.** A browser synthesises
-      // keydown events for as long as a key is held, at a rate nobody chose; this handler used to
-      // apply a move on *every* one of them, so holding an arrow key moved the piece at whatever
-      // the operating system decided. `HoldRepeat` applies the first press and then repeats at
-      // `DAS_RATE`, and ignores the synthesised ones.
+      sound.unlock();
       const action = actionForKey(e.key);
       if (action !== null) {
-        for (const event of held.current.press(performance.now(), action, e.repeat)) applyAction(event.action);
+        for (const event of held.current.press(
+          performance.now(),
+          action,
+          e.repeat,
+        )) {
+          applyAction(event.action);
+        }
         e.preventDefault();
         return;
       }
-      switch (e.key) {
-        case "ArrowDown":
-        case " ":
-          sim.toggleFast();
-          break;
-        case "r":
-        case "R":
-          if (onRestart !== undefined) onRestart();
-          else setRunId((n) => n + 1);
-          break;
-        case "Escape":
-          if (paused && onResume !== undefined) onResume();
-          else if (!paused && onPause !== undefined) onPause();
-          else onExit();
-          break;
-        default:
-          return;
-      }
+      const intent = intentForKey(e.key);
+      if (intent === null) return;
+      dispatchIntent(intent);
       e.preventDefault();
     };
-    // **Without this, a key released while the tab was hidden repeats forever.** `blur` fires
-    // without a `keyup`, so the machine would still believe the key is down and keep moving the
-    // piece off the edge of the board.
     const onBlur = (): void => held.current.clear();
     const onKeyUp = (e: KeyboardEvent): void => {
       const action = actionForKey(e.key);
@@ -457,7 +503,7 @@ export function PlayScreen({
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
     };
-  }, [sim, onExit, onRestart, onPause, onResume, paused, applyAction]);
+  }, [sound, dispatchIntent, applyAction]);
 
   const finished = hud.phase === "won" || hud.phase === "lost";
   const goals = goalSummary(level, {
@@ -670,7 +716,7 @@ export function PlayScreen({
           type="button"
           className="pad pad--wide"
           aria-label="Rotate"
-          onPointerDown={() => sim.rotate()}
+          onPointerDown={() => dispatchIntent("rotate")}
         >
           Rotate
         </button>
@@ -689,7 +735,7 @@ export function PlayScreen({
           type="button"
           className="pad pad--wide"
           aria-label="Fast fall"
-          onPointerDown={() => sim.toggleFast()}
+          onPointerDown={() => dispatchIntent("fastToggle")}
         >
           Fast
         </button>
