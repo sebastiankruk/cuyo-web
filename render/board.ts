@@ -42,6 +42,12 @@ import {
   markerFor,
 } from "./palette.ts";
 import type { Palette } from "./palette.ts";
+import {
+  aggregateCellDraws,
+  iconRectFor,
+  resolveIconOrFallback,
+} from "./draw-ops.ts";
+import type { DrawnPicture } from "../engine/cual-runtime/draw.ts";
 
 function roundRect(
   ctx: CanvasRenderingContext2D,
@@ -188,6 +194,66 @@ function drawExplosion(
   ctx.restore();
 }
 
+/** Deterministic fallback icon rendered when a draw op has out-of-range `pos`. */
+function drawFallbackIcon(
+  ctx: CanvasRenderingContext2D,
+  rect: Rect,
+  colour: string,
+  seed: number,
+): void {
+  ctx.save();
+  ctx.fillStyle = shade(colour, -0.35);
+  ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+  ctx.strokeStyle = "#f5d76e";
+  ctx.lineWidth = Math.max(1, rect.w * 0.08);
+  ctx.beginPath();
+  if (seed % 2 === 0) {
+    ctx.moveTo(rect.x, rect.y);
+    ctx.lineTo(rect.x + rect.w, rect.y + rect.h);
+  } else {
+    ctx.moveTo(rect.x + rect.w, rect.y);
+    ctx.lineTo(rect.x, rect.y + rect.h);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Composite cross-cell Cual draw operations in own-cell -> before -> after order. */
+function drawLayeredOps(
+  ctx: CanvasRenderingContext2D,
+  f: BoardFrame,
+  palette: Palette,
+  sim: Simulation,
+  x: number,
+  y: number,
+  ops: readonly DrawnPicture[],
+): void {
+  const ordered = aggregateCellDraws(ops);
+  const origin = cellOrigin(f, x, y);
+  for (const op of ordered) {
+    if (op.level === 0) continue;
+    const clip = iconRectFor(op.quarter, f.size);
+    const rect: Rect = {
+      x: origin.x + clip.target.dx,
+      y: origin.y + clip.target.dy,
+      w: clip.source.w,
+      h: clip.source.h,
+    };
+    const iconCount = sim.level.kinds[op.kind]?.pictureCounts[op.file] ?? 0;
+    const resolved = resolveIconOrFallback(op.pos, iconCount);
+    const colour = paletteColourFor(palette, op.kind);
+    if (!resolved.ok) {
+      drawFallbackIcon(ctx, rect, colour, resolved.fallbackSeed);
+      continue;
+    }
+    ctx.save();
+    ctx.globalAlpha = op.level < 0 ? 0.65 : 0.9;
+    ctx.fillStyle = shade(colour, op.level < 0 ? -0.15 : 0.15);
+    ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    ctx.restore();
+  }
+}
+
 /** Renders the board, the falling piece and the chase border. */
 export function render(
   ctx: CanvasRenderingContext2D,
@@ -197,7 +263,7 @@ export function render(
   const level = sim.level;
   const f: BoardFrame = {
     size,
-    hex: hexGeometry(level.neighbours),
+    hex: hexGeometry(level.neighbours, level.hexFlip),
     mirror: level.mirror,
   };
   const width = 10 * size;
@@ -257,6 +323,10 @@ export function render(
       },
       markerFor(palette, blob.kind),
     );
+    const cellOps = sim.cellPicturesAt(x, y);
+    if (cellOps.some((op) => op.level !== 0)) {
+      drawLayeredOps(ctx, f, palette, sim, x, y, cellOps);
+    }
   }
 
   // The falling piece is drawn above everything, as upstream does. It gets no

@@ -50,7 +50,7 @@ import { BlobAnimation, levelPictureSource } from "./cual-blob.ts";
 import type { BlobAnimationDeps } from "./cual-blob.ts";
 import { accessFieldFor } from "./cual-field.ts";
 import { PictureStack } from "../cual-runtime/draw.ts";
-import type { PictureSource } from "../cual-runtime/draw.ts";
+import type { DrawnPicture, PictureSource } from "../cual-runtime/draw.ts";
 import type { Here, ResolvedOrt } from "../cual-runtime/access.ts";
 import type { ConstantSubject } from "../cual-runtime/constants.ts";
 import { hexGeometry } from "./constants.ts";
@@ -274,6 +274,29 @@ export class Simulation {
   private readonly cellStacks: (PictureStack | null)[] = new Array<null>(
     GRX * GRY,
   ).fill(null);
+
+  /**
+   * Each occupied cell's own draw commands (`level === 0`) from the most recent
+   * animation step, captured because per-step `BlobAnimation` instances are not
+   * retained across frames.
+   */
+  private readonly cellOwnPictures: (readonly DrawnPicture[] | null)[] =
+    new Array<null>(GRX * GRY).fill(null);
+
+  /**
+   * All Cual draw operations queued for cell `(x, y)` during the latest step:
+   * own-cell drawings (`level === 0`) plus cross-cell foreign drawings.
+   */
+  cellPicturesAt(x: number, y: number): readonly DrawnPicture[] {
+    if (x < 0 || x >= GRX || y < 0 || y >= GRY) return [];
+    const index = y * GRX + x;
+    const own = this.cellOwnPictures[index];
+    const foreign = this.cellStacks[index]?.entries;
+    if (!own && (!foreign || foreign.length === 0)) return [];
+    if (!own) return foreign ?? [];
+    if (!foreign || foreign.length === 0) return own;
+    return [...own, ...foreign];
+  }
 
   /**
    * `levelPictureSource(level, program)`, built once.
@@ -718,12 +741,22 @@ export class Simulation {
       for (let y = 0; y < GRY; y += 1) {
         const blob = this.board.at(x, y);
         if (blob === null) continue;
-        board.push(this.makeAnimation(`(${x},${y})`, blob.store, () => ({
+        const anim = this.makeAnimation(`(${x},${y})`, blob.store, () => ({
           kind: "cell",
           x,
           y,
           right: false,
-        })));
+        }));
+        const cellIndex = y * GRX + x;
+        board.push({
+          name: anim.name,
+          animate: () => {
+            anim.animate();
+            if (anim instanceof BlobAnimation && anim.stack.entries.length > 0) {
+              this.cellOwnPictures[cellIndex] = [...anim.stack.entries];
+            }
+          },
+        });
       }
     }
     // `mFall->animiere()` — the two blobs of the piece in play, at its pixel position. Upstream
@@ -853,6 +886,7 @@ export class Simulation {
    */
   private clearCellStacks(): void {
     for (const stack of this.cellStacks) stack?.clear();
+    this.cellOwnPictures.fill(null);
   }
 
   /**
@@ -1231,6 +1265,7 @@ export class Simulation {
     let maxNumexplode = 0;
     let explodedAnything = false;
 
+    const hex = hexGeometry(this.level.neighbours, this.level.hexFlip);
     for (const { x, y } of this.board.occupied()) {
       const blob = this.board.at(x, y) as Blob;
       if (blob.exploding !== 0) continue;
@@ -1238,7 +1273,7 @@ export class Simulation {
 
       const kind = this.kindAt(x, y);
       if (kind === null) continue;
-      const comp = componentOf(this.board, this.modeAt(), x, y);
+      const comp = componentOf(this.board, this.modeAt(), x, y, hex);
       for (const p of comp.positions) {
         const member = this.board.at(p.x, p.y) as Blob;
         member.chainSize = comp.weight;
@@ -1292,7 +1327,8 @@ export class Simulation {
       if (origin === null) continue;
       // Propagation follows the same neighbour mode as the components, since
       // upstream reaches these cells through the neighbour iterator too.
-      for (const o of neighbourOffsets(this.modeAt(), p.x)) {
+      const hex = hexGeometry(this.level.neighbours, this.level.hexFlip);
+      for (const o of neighbourOffsets(this.modeAt(), p.x, hex)) {
         const nx = p.x + o.dx;
         const ny = p.y + o.dy;
         if (!this.board.inBounds(nx, ny)) continue;

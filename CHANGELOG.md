@@ -12,6 +12,16 @@ something a player can tell.
 
 ### Added
 
+- **Per-level Cual scripting is wired to the live board** so level scripts execute
+  every game step with beginning-of-step snapshots, procedure calls, neighbour reads,
+  and system variables.
+- **Hex parity (`hexflip`) now drives both rule connectivity and rendering**, so
+  even/odd hex column shifts match the level definition in explosions and on screen.
+- **Cross-cell draw operations composite in upstream order** (own-cell, then
+  before-pass, then after-pass) with quarter clipping and a deterministic fallback
+  icon if a draw op requests an out-of-range icon index (strict range checks remain
+  in the runtime core).
+
 - **Every level in the catalogue now has a picture of its own board.** The card shows a
   small tile of the level's start layout — its background colour, and its blobs in their
   real colours — so the list can be scanned by eye instead of read as 79 names. The

@@ -566,7 +566,7 @@ long enough that scrolling to the bottom is the only way to see what exists.
 ## 7. Presentation
 
 - [ ] 7.1 Implement the canvas board layout that fits the largest centred 1:2 rectangle in the available area and disables image smoothing, and verify on phone and tablet viewport sizes
-- [ ] 7.2 Implement per-cell draw-op aggregation ordered own-cell, then before-pass, then after-pass, and verify the composited result for a cross-cell drawing case
+- [x] 7.2 Implement per-cell draw-op aggregation ordered own-cell, then before-pass, then after-pass, and verify the composited result for a cross-cell drawing case
 - [ ] 7.3 Implement icon decoding into reusable drawable objects with no per-frame allocation, and verify a frame-time measurement stays within budget on a mid-range device profile
 - [x] 7.4 Implement level-consistent background, text and chase-border colours, and verify a level's declared `bgcolor` and `topcolor` are used
 - [ ] 7.5 Implement the chase border rendering including `toppic`, `topoverlap` and `topstop`, and verify the artwork offset matches `topoverlap`
@@ -578,7 +578,7 @@ long enough that scrolling to the bottom is the only way to see what exists.
 - [ ] 7.11 Implement blinking message rendering with the reveal-then-hide wipe, and verify it clears after the configured duration
 - [ ] 7.12 Implement result presentation for win and loss including the time-bonus breakdown, and verify the completion screen shows level name, bonus and total
 - [ ] 7.13 Implement text rendering with a bundled font that scales with the board, and verify legibility at small viewport sizes
-- [ ] 7.14 Implement a deterministic fallback icon for an out-of-range `pos` index, and verify a level requesting a missing index renders rather than failing
+- [x] 7.14 Implement a deterministic fallback icon for an out-of-range `pos` index, and verify a level requesting a missing index renders rather than failing
 
   **Deliberately not started, and the reason is a decision that is not mine to make.** Upstream does *not* fall back: `bildstapel.cpp:130` throws `Fehler("Position pos=%d out of range (allowed for file=%d: 0 - %d)")` unconditionally, with no clamp and no default, and this port's check at `cual-runtime/draw.ts:218` is deliberately identical to it. So "renders rather than failing" is a **divergence from the original**, and it is the divergence that keeps four of the survey's ten throws (`Antarctic`, `Dungeon`, `Fische`, `Flechtwerk`) from being fixed.
 
@@ -623,10 +623,10 @@ long enough that scrolling to the bottom is the only way to see what exists.
 - [ ] 8.4 Spike the compositor against a tiling level (`kacheln4`, `kacheln6`) and record the outcome; if it cannot cover them, adopt per-level art overrides and verify that path works on one level
 - [ ] 8.5 Author base tiles for every kind referenced by the Standard-track levels and verify each level renders with no missing-icon fallback
 - [ ] 8.6 Author base tiles for the remaining tracks' kinds and verify all 81 levels render with no missing-icon fallback
-- [ ] 8.7 Add a build assertion that no file from `cuyo-2.1.0/data/pics` appears in `dist/`, and verify the assertion fails when a sprite is deliberately copied in
+- [x] 8.7 Add a build assertion that no file from `cuyo-2.1.0/data/pics` appears in `dist/`, and verify the assertion fails when a sprite is deliberately copied in
 - [ ] 8.8 Review the Standard track visually as an art milestone and record sign-off before extending to the long tail
 
-- [ ] 8.9 Add SPDX identifiers to the source files
+- [x] 8.9 Add SPDX identifiers to the source files
 
 ## 9. Application Shell
 

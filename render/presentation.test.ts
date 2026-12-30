@@ -509,3 +509,47 @@ describe("7.7 an explosion advances over eight steps and then draws empty", () =
     expect(stillDrawn, `cell ${cx},${cy} is still drawn after its explosion finished`).toBeUndefined();
   });
 });
+
+describe("hexFlip and layered cross-cell draw ops (tasks 7.2, 7.6, 7.14)", () => {
+  it("shifts even columns downward when hexFlip=1 instead of odd columns", () => {
+    const level: LevelDef = {
+      ...boardWith(5, [0, 1, 2, 3], 0),
+      neighbours: NeighbourMode.Hex6,
+      hexFlip: 1,
+    };
+    const { log } = draw(level, 0);
+    const blobs = blobsInRow(log, 5);
+    expect(blobs.length).toBeGreaterThanOrEqual(4);
+    const ys = blobs.slice(0, 4).map((b) => b.y);
+    // Even columns (0, 2) sit half a cell lower than odd columns (1, 3).
+    expect(ys[0]! - ys[1]!).toBeCloseTo(SIZE / 2, 5);
+    expect(ys[2]! - ys[3]!).toBeCloseTo(SIZE / 2, 5);
+  });
+
+  it("composites before-pass then after-pass and falls back on bad pos", () => {
+    const base = boardWith(10, [4], 0);
+    const level: LevelDef = {
+      ...base,
+      kinds: base.kinds.map((k, i) =>
+        i === 0 ? { ...k, pictureCounts: [4] } : k,
+      ),
+    };
+    const sim = new Simulation(level, { seed: 1 });
+    const orig = sim.cellPicturesAt.bind(sim);
+    sim.cellPicturesAt = (x, y) =>
+      x === 4 && y === 10
+        ? [
+            { kind: 0, file: 0, pos: 999, quarter: -1, level: 1 },
+            { kind: 0, file: 0, pos: 0, quarter: -1, level: -1 },
+          ]
+        : orig(x, y);
+    const { ctx, log } = recorder();
+    expect(() => render(ctx, sim, SIZE)).not.toThrow();
+    const overlays = log.fills.filter(
+      (f) => f.x === 4 * SIZE && f.y === 10 * SIZE && f.w === SIZE && f.h === SIZE,
+    );
+    // Before-pass (-1, alpha 0.65) drawn first, then after-pass (+1, fallback).
+    expect(overlays.length).toBe(2);
+    expect(log.alpha).toContain(0.65);
+  });
+});
