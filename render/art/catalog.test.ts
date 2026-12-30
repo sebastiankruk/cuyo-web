@@ -18,9 +18,11 @@ import { createPrng } from "../../engine/prng.ts";
 import { ART_MANIFEST } from "../../levels-src/generated/art-manifest.ts";
 import { LEVELS } from "../../levels-src/generated/level-index.ts";
 import {
+  FULL_CATALOG_SIZE,
   STANDARD_CATALOG_SIZE,
   STANDARD_TILE_CATALOG,
   hasAuthoredStandardTile,
+  hasAuthoredTile,
 } from "./catalog.ts";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -68,4 +70,45 @@ describe("8.5 Standard-track authored base-tile catalog", () => {
     expect(STANDARD_TILE_CATALOG["mkaViereckKacheln.xpm"]?.schema).toBe("tiling4");
     expect(STANDARD_TILE_CATALOG["mkaSechseckKacheln.xpm"]?.schema).toBe("tiling6");
   });
+
+  it("covers all 79 levels across every track and difficulty (task 8.6)", async () => {
+    const loader = new LevelLoader({
+      art: ART_MANIFEST,
+      globalsSource: readFileSync(resolve(ROOT, "levels/upstream/globals.ld"), "utf8"),
+      random: createPrng(1),
+      fetchLevel: async (f) =>
+        readFileSync(resolve(ROOT, "levels/upstream", f), "utf8"),
+    });
+
+    const missing = new Set<string>();
+    let variantCount = 0;
+
+    for (const entry of LEVELS) {
+      for (const [track] of entry.tracks) {
+        for (const difficulty of entry.difficulties.keys()) {
+          const { level } = await loader.load(
+            entry.filename,
+            entry.id,
+            track,
+            difficulty,
+          );
+          variantCount++;
+          for (const kind of level.kinds) {
+            if (kind.artKey !== "" && !hasAuthoredTile(kind.artKey)) {
+              missing.add(`${entry.filename}:${kind.artKey}`);
+            }
+            for (const pic of kind.pictures) {
+              if (!hasAuthoredTile(pic)) {
+                missing.add(`${entry.filename}:${pic}`);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    expect(variantCount).toBe(578);
+    expect(FULL_CATALOG_SIZE).toBeGreaterThanOrEqual(800);
+    expect([...missing]).toEqual([]);
+  }, 30_000);
 });

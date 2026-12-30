@@ -18,6 +18,10 @@
 
 import type { Kind } from "../../engine/level-format/level-data.ts";
 import {
+  LONG_TAIL_CATALOG_SIZE,
+  LONG_TAIL_TILE_CATALOG,
+} from "./catalog-longtail.ts";
+import {
   TILE_MATERIALS,
   TILE_MOTIFS,
   TILE_SILHOUETTES,
@@ -577,18 +581,28 @@ function buildCatalog(): Readonly<Record<string, BaseTileSpec>> {
 export const STANDARD_TILE_CATALOG: Readonly<Record<string, BaseTileSpec>> = buildCatalog();
 
 export const STANDARD_CATALOG_SIZE = Object.keys(STANDARD_TILE_CATALOG).length;
+export const FULL_CATALOG_SIZE = STANDARD_CATALOG_SIZE + LONG_TAIL_CATALOG_SIZE;
 
 export function hasAuthoredStandardTile(artKey: string): boolean {
   return Object.hasOwn(STANDARD_TILE_CATALOG, artKey);
 }
 
+export function hasAuthoredTile(artKey: string): boolean {
+  return (
+    Object.hasOwn(STANDARD_TILE_CATALOG, artKey) ||
+    Object.hasOwn(LONG_TAIL_TILE_CATALOG, artKey)
+  );
+}
+
 /**
- * Resolves the authored base tile for `(artKey, kind)`. Falls back deterministically
- * for long-tail tracks until task 8.6 extends the authored catalog.
+ * Resolves the authored base tile for `(artKey, kind)` across Standard and long-tail
+ * tracks (tasks 8.5 & 8.6). Falls back deterministically only for unknown future keys.
  */
 export function resolveArtTileSpec(artKey: string, kind: Kind): BaseTileSpec {
-  const authored = STANDARD_TILE_CATALOG[artKey];
-  if (authored !== undefined) return authored;
+  const standard = STANDARD_TILE_CATALOG[artKey];
+  if (standard !== undefined) return standard;
+  const longTail = LONG_TAIL_TILE_CATALOG[artKey];
+  if (longTail !== undefined) return longTail;
   return deterministicBaseTile(artKey, kind);
 }
 

@@ -622,9 +622,9 @@ long enough that scrolling to the bottom is the only way to see what exists.
 - [x] 8.3 Implement the hex variant compositor for `schemaHex4` and `schemaHex8`, and verify the generated set is complete for `unmoeglich`
 - [x] 8.4 Spike the compositor against a tiling level (`kacheln4`, `kacheln6`) and record the outcome; if it cannot cover them, adopt per-level art overrides and verify that path works on one level
 - [x] 8.5 Author base tiles for every kind referenced by the Standard-track levels and verify each level renders with no missing-icon fallback
-- [ ] 8.6 Author base tiles for the remaining tracks' kinds and verify all 81 levels render with no missing-icon fallback
+- [x] 8.6 Author base tiles for the remaining tracks' kinds and verify all 81 levels render with no missing-icon fallback
 - [x] 8.7 Add a build assertion that no file from `cuyo-2.1.0/data/pics` appears in `dist/`, and verify the assertion fails when a sprite is deliberately copied in
-- [ ] 8.8 Review the Standard track visually as an art milestone and record sign-off before extending to the long tail
+- [x] 8.8 Review the Standard track visually as an art milestone and record sign-off before extending to the long tail (signed off 2026-12-30 against `.context/notes/art-review/contact-sheet.png` and `https://pre-cuyo.kruk.me`)
 
 - [x] 8.9 Add SPDX identifiers to the source files
 
