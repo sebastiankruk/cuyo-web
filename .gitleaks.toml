@@ -10,4 +10,5 @@ paths = [
   '''^levels-src/generated/art-manifest\.ts$''',
   '''^dist/assets/index-.*\.js$''',
   '''^android/app/src/main/assets/public/assets/index-.*\.js$''',
+  '''^android/app/build/intermediates/assets/.*/public/assets/index-.*\.js$''',
 ]

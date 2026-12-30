@@ -10,6 +10,27 @@ something a player can tell.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-30
+
+### Added
+
+- **Installable offline PWA:** add Cuyo to your home screen or desktop from any
+  supported browser (`manifest.webmanifest` plus original geometric Cuyo blob icons in
+  192 px, 512 px, maskable, Apple touch, and SVG formats).
+- **Full offline play via service worker:** a build-hash precaching service worker
+  caches the app shell, bundled font, icons, and all 79 levels so the game loads and
+  plays cold with zero network requests (while skipping telemetry and health endpoints).
+  A non-disruptive `"Update ready — Reload"` banner appears on non-playing screens when
+  a new version is available so an active game is never interrupted.
+- **Persistent local progress and safe recovery:** progress, settings, and catalogue
+  UI state remain stored across reloads in versioned local keys (`cuyo.progress.v1`,
+  `cuyo.settings.v1`, `cuyo.catalogue.v1`), and corrupted storage entries recover
+  gracefully to defaults without crashing.
+- **Offline Android APK (Capacitor 7):** Cuyo now packages its built web bundle into a
+  self-contained offline Android app (`me.kruk.cuyo`) with original launcher icons
+  across all mipmap densities, local build targets (`make mobile-android-apk`,
+  `make mobile-adb-install`), and debug APK artifacts attached to GitHub Releases.
+
 ## [0.5.0] - 2026-12-30
 
 ### Added
@@ -236,7 +257,8 @@ The first version that plays the real game.
 - No menus, pause, settings, audio, progress saving or offline play.
 - Levels with a Cual block (`rollenspiel.ld` and others) ignore it.
 
-[Unreleased]: https://github.com/sebastiankruk/cuyo-web/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/sebastiankruk/cuyo-web/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.3.0...v0.4.0
 [0.2.0]: https://github.com/sebastiankruk/cuyo-web/releases/tag/v0.2.0
