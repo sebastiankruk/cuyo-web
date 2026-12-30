@@ -6,7 +6,7 @@ reasoning behind the sequence.
 
 ## Where we are
 
-123 of 173 tasks. Eight groups are complete (1–5, 13, 14, and 15):
+127 of 173 tasks. Eight groups are complete (1–5, 13, 14, and 15):
 
 |                  Group |       | What it means                                                        |
 | ---------------------- | ----- | -------------------------------------------------------------------- |
@@ -16,8 +16,8 @@ reasoning behind the sequence.
 |    4. Cual execution   | 18/18 | Expressions, statements, calls, scoped blocks, and neighbour reads.  |
 |           5. Game core | 20/20 | The rules: falling, connections, explosions, greys, border.          |
 |           6. Catalogue |  7/12 | Loadable, gated, tracked, pictured, and visible; filters remain.     |
-|        7. Presentation |  3/14 | Colours, hex, mirror and explosions verified; draw-op order is not.  |
-|         8. Art pipeline|  0/10 | Parked — keeping generated perceptual-distance artwork for now.      |
+|        7. Presentation |  5/14 | Colours, hexflip, mirror, explosions, draw-op order, fallback icon.  |
+|         8. Art pipeline|  2/10 | 8.7 (art check) and 8.9 (SPDX) done; custom art remains parked.      |
 |   9. Application shell |  2/8  | Level select and rules dialog done; menus, pause, settings remain.   |
 |  10. Mobile experience |  1/12 | Touch steering/drop/rotate baseline done; polish and audio remain.   |
 |  11. PWA & persistence |  0/6  | Untouched: manifest, service worker, offline precache.               |
