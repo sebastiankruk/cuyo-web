@@ -73,6 +73,8 @@ mapfile -t sources < <(
     -path ./.context -prune -o \
     -path ./levels -prune -o \
     -path ./levels-src/generated -prune -o \
+    -path ./android -prune -o \
+    -path ./dist-android -prune -o \
     -type f \( -name '*.ts' -o -name '*.tsx' \) \
     ! -name '*.d.ts' \
     -print | sort

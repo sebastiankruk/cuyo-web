@@ -42,6 +42,13 @@
       ],
       "why": "Transitive dev-only dependency of markdownlint-cli2, which lints repository Markdown files in CI. Quadratic-time DoS advisories require attacker-controlled Markdown; fix requires semver-major bump to markdownlint-cli2 0.25.0.",
       "expires": "2027-03-31"
+    },
+    {
+      "package": "tar",
+      "severity": "high",
+      "via": "@capacitor/cli",
+      "why": "Transitive dev-only dependency of @capacitor/cli@7.6.11 (used only during local/CI Android project sync). Never bundled into dist/ or shipped in the browser/APK runtime. Fix requires upgrading tar to 8.2.3 / Capacitor semver-major bump, deferred to a dedicated upgrade PR.",
+      "expires": "2027-03-31"
     }
   ]
 }

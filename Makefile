@@ -555,6 +555,22 @@ preview:
 preview-host:
 	@$(NPM) $(NPM_RUN) run preview -- --host 127.0.0.1 --port $(PREVIEW_PORT) --strictPort
 
+mobile-sync: build
+	$(AI_ECHO) "Syncing web bundle into Capacitor Android..."
+	@node scripts/sync-android-icons.mjs
+	@$(NPX) $(NPX_FLAGS) cap sync android
+
+mobile-android-apk: mobile-sync
+	$(AI_ECHO) "Building sideloadable Android debug APK..."
+	@mkdir -p dist-android
+	@VERSION="$$(node -p 'require("./package.json").version')" && \
+	  (cd android && chmod +x gradlew && ./gradlew assembleDebug) && \
+	  cp android/app/build/outputs/apk/debug/app-debug.apk "dist-android/cuyo-v$${VERSION}-android-debug.apk" && \
+	  echo "OK: dist-android/cuyo-v$${VERSION}-android-debug.apk"
+
+mobile-adb-install:
+	@adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+
 clean:
 	rm -rf dist
 

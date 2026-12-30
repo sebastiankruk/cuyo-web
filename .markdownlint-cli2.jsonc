@@ -38,6 +38,8 @@
     "**/.cuyo-mempalace/**",
     "**/playwright-report/**",
     "**/test-results/**",
+    "**/android/**",
+    "**/dist-android/**",
     "**/openspec/changes/**"
   ]
 }
