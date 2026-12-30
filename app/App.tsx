@@ -11,13 +11,29 @@ import {
   describeDifficulty,
 } from "../engine/level-format/index-data.ts";
 import { tileSvg } from "../render/tile.ts";
-import { cardState, canStart, cardsInTrack, trackCounts } from "./level-cards.ts";
-import type { LevelCardState } from "./level-cards.ts";
+import { cardState, canStart, cardsInTrack } from "./level-cards.ts";
+import type { LevelCardState, TrackProgressSummary } from "./level-cards.ts";
+import {
+  CATALOGUE_VIEW_MODES,
+  DEFAULT_CATALOGUE_PREFS,
+  LONG_PRESS_MS,
+  NO_LONG_PRESS,
+  buildCatalogueView,
+  collectAuthors,
+  isSectionOpen,
+  moveLongPress,
+  readCataloguePrefs,
+  startLongPress,
+  toggleSectionOpen,
+  writeCataloguePrefs,
+} from "./catalogue-views.ts";
+import type { CataloguePrefs, CatalogueViewMode, LongPressState } from "./catalogue-views.ts";
 import {
   completeAndStore,
   emptyState,
   markIntroductionSeen,
   readState,
+  recordRecentPlay,
 } from "./progress-storage.ts";
 import type { StoredState } from "./progress-storage.ts";
 import {
@@ -117,6 +133,7 @@ export function App() {
     setLoadError(null);
     setPendingIntro(null);
     setLoading(chosen);
+    setStored(recordRecentPlay(chosen.entry.id));
     loadLevel(chosen.entry.id, chosen.difficulty).then(
       (loaded) => {
         setLoading(null);
@@ -345,6 +362,7 @@ export function App() {
         screen === "catalogue" && (
           <Catalogue
             progress={stored.progress}
+            recent={stored.recent}
             onPick={start}
             onBack={() => setRouter(resetRouter("menu"))}
           />
@@ -546,13 +564,15 @@ function LicenceFooter() {
   );
 }
 
-/** The level list, grouped by track. */
+/** The level list, with collapsible sections, search, author filter and views. */
 function Catalogue({
   progress,
+  recent,
   onPick,
   onBack,
 }: {
   readonly progress: Progress;
+  readonly recent: readonly string[];
   readonly onPick: (entry: LevelIndexEntry, difficulty: Difficulty) => void;
   readonly onBack: () => void;
 }) {
@@ -560,10 +580,39 @@ function Catalogue({
   const [chosen, setChosen] = useState<ReadonlyMap<string, Difficulty>>(
     () => new Map(),
   );
+  const [prefs, setPrefs] = useState<CataloguePrefs>(DEFAULT_CATALOGUE_PREFS);
+  const [query, setQuery] = useState("");
+  const [author, setAuthor] = useState("");
+  const [inlineTrack, setInlineTrack] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPrefs(readCataloguePrefs());
+  }, []);
+
+  const updatePrefs = useCallback((next: CataloguePrefs) => {
+    setPrefs(next);
+    writeCataloguePrefs(next);
+  }, []);
+
   const pick = useCallback((id: string, difficulty: Difficulty) => {
     setChosen((prev) => new Map(prev).set(id, difficulty));
   }, []);
+
+  const difficultyOf = (entry: LevelIndexEntry): Difficulty =>
+    chosen.get(entry.id) ?? "normal";
+
+  const authors = collectAuthors(index);
+  const groups = buildCatalogueView(
+    prefs.view,
+    progress,
+    index,
+    difficultyOf,
+    recent,
+    { query, author },
+  );
+  const allSectionIds = groups.flatMap((g) => g.sections.map((s) => s.id));
   const tracks = index.tracks.filter((t) => t !== "all");
+  const filtering = query.trim() !== "" || author.trim() !== "";
 
   return (
     <main className="shell">
@@ -578,54 +627,118 @@ function Catalogue({
         </p>
       </header>
 
-      {tracks.map((track) => {
-        /*
-         * The cards for this track, derived once and passed down whole.
-         *
-         * A `LevelCardState` per level rather than a flag, because the card needs four
-         * related facts and recomputing them at the point of use is how two of them end up
-         * describing different levels — the button says playable and the text says
-         * locked. `cardsInTrack` is also what keeps unplayable levels in the list, which
-         * `levelsInTrack` alone did not distinguish.
-         *
-         * The chosen difficulty is read per level as the cards are built, because a card's
-         * best score is its chosen difficulty's score and the control that chooses it is
-         * on the card. Changing one re-derives that card, not the other 78.
-         */
-        const difficultyOf = (entry: LevelIndexEntry): Difficulty =>
-          chosen.get(entry.id) ?? "normal";
-        const cards = cardsInTrack(progress, index, track, difficultyOf);
-        if (cards.length === 0) return null;
-        const counts = trackCounts(cards);
+      <div className="catalogue__toolbar" role="region" aria-label="Filter levels">
+        <input
+          type="search"
+          className="catalogue__search"
+          placeholder="Search levels…"
+          aria-label="Search levels"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <select
+          className="catalogue__select"
+          aria-label="Filter by author"
+          value={author}
+          onChange={(e) => setAuthor(e.target.value)}
+        >
+          <option value="">All authors</option>
+          {authors.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <div className="catalogue__views" role="group" aria-label="Collection view">
+          {CATALOGUE_VIEW_MODES.map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              className="catalogue__viewBtn"
+              aria-pressed={prefs.view === mode}
+              onClick={() => updatePrefs({ ...prefs, view: mode })}
+            >
+              {viewModeLabel(mode)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {groups.length === 0 && (
+        <p className="catalogue__empty">No levels match the current filter.</p>
+      )}
+
+      {groups.map((group) => {
+        const counts = group.summary;
+        const expanded = inlineTrack === group.id;
         return (
-          <section key={track} className="track">
+          <section key={group.id} className="track">
             <h2 className="track__name">
-              {trackName(track)}
-              {/*
-                How far through the track the player is — task 9.4.
-                "3 of 59" rather than a percentage, because the fraction is the more
-                flattering number and the less useful one: it does not say what is left.
-                Only shown once something has been won, since "0 of 59" on a first visit
-                is a statement about the player rather than about the game.
-              */}
+              {group.title}
               {counts.completed > 0 && (
                 <span className="track__count">
                   {counts.completed} of {counts.total} won
                 </span>
               )}
+              <button
+                type="button"
+                className="track__progressBtn"
+                aria-expanded={expanded}
+                onClick={() => setInlineTrack(expanded ? null : group.id)}
+              >
+                Progress
+              </button>
             </h2>
-            <ul className="levels">
-              {cards.map((card) => (
-                <li key={`${track}-${card.entry.id}`}>
-                  <LevelCard
-                    card={card}
-                    chosen={difficultyOf(card.entry)}
-                    onChoose={(difficulty) => pick(card.entry.id, difficulty)}
-                    onPick={onPick}
-                  />
-                </li>
-              ))}
-            </ul>
+            {expanded && (
+              <InlineTrackSummary title={group.title} summary={counts} />
+            )}
+            {group.sections.map((section) => {
+              const open =
+                filtering ||
+                group.sections.length === 1 ||
+                isSectionOpen(prefs, section.id, true);
+              return (
+                <div key={section.id} className="track__section">
+                  {group.sections.length > 1 && (
+                    <button
+                      type="button"
+                      className="track__sectionToggle"
+                      aria-expanded={open}
+                      onClick={() =>
+                        updatePrefs(
+                          toggleSectionOpen(prefs, section.id, allSectionIds),
+                        )
+                      }
+                    >
+                      <span>{open ? "▾" : "▸"} Levels {section.title}</span>
+                      <span className="track__sectionCount">
+                        {section.summary.completed}/{section.summary.total}
+                      </span>
+                    </button>
+                  )}
+                  {open && (
+                    <ul className="levels">
+                      {section.cards.map((card) => (
+                        <li key={`${group.id}-${card.entry.id}`}>
+                          <LevelCard
+                            card={card}
+                            chosen={difficultyOf(card.entry)}
+                            onChoose={(difficulty) =>
+                              pick(card.entry.id, difficulty)
+                            }
+                            onPick={onPick}
+                            onShowTrackProgress={() => setInlineTrack(group.id)}
+                            showInlineProgress={expanded}
+                            trackTitle={group.title}
+                            trackSummary={counts}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
           </section>
         );
       })}
@@ -653,31 +766,68 @@ function Catalogue({
  * sits above it in the stacking order, so choosing a difficulty does not also start the
  * level - which is what would happen with a naive `onClick` on the card.
  */
+function InlineTrackSummary({
+  title,
+  summary,
+}: {
+  readonly title: string;
+  readonly summary: TrackProgressSummary;
+}) {
+  return (
+    <div className="track__inlineProgress" role="status">
+      <strong>{title} progress:</strong> {summary.completed} of {summary.total}{" "}
+      won · {summary.unlocked} unlocked
+    </div>
+  );
+}
+
+function viewModeLabel(mode: CatalogueViewMode): string {
+  switch (mode) {
+    case "track":
+      return "Track";
+    case "author":
+      return "Author";
+    case "completion":
+      return "Completion";
+    case "recent":
+      return "Recent";
+  }
+}
+
 function LevelCard({
   card,
   chosen,
   onChoose,
   onPick,
+  onShowTrackProgress,
+  showInlineProgress,
+  trackTitle,
+  trackSummary,
 }: {
   readonly card: LevelCardState;
   readonly chosen: Difficulty;
   readonly onChoose: (difficulty: Difficulty) => void;
   readonly onPick: (entry: LevelIndexEntry, difficulty: Difficulty) => void;
+  readonly onShowTrackProgress?: () => void;
+  readonly showInlineProgress?: boolean;
+  readonly trackTitle?: string;
+  readonly trackSummary?: TrackProgressSummary;
 }) {
   const { entry } = card;
-  // Only difficulties the level actually has. `summary.ld` declares variant lists as
-  // subsets of a track, so most levels have one and some have all three.
+  const pressRef = useRef<LongPressState>(NO_LONG_PRESS);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearLongPress = useCallback(() => {
+    pressRef.current = NO_LONG_PRESS;
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+  useEffect(() => clearLongPress, [clearLongPress]);
   const offered = DIFFICULTIES.filter((d) => entry.difficulties.has(d));
   const shown =
     entry.difficulties.get(chosen) ?? entry.difficulties.get("normal");
-  // What the chosen difficulty does, in words. Shown always rather than only for a non-default
-  // one: the interesting sentence is `normal`'s — "the level as its author wrote it" — and it is
-  // also the answer to "what does this button do", which a label alone cannot say.
   const described = describeDifficulty(chosen);
-  // Memoised on `shown`, which is an object out of the generated index and so is stable
-  // for as long as the catalogue is. Without this every re-render of the list — and
-  // choosing a difficulty re-renders all of it — would rebuild 79 SVG strings to produce
-  // markup React then diffs as unchanged.
   const tile = useMemo(
     () =>
       shown === undefined
@@ -688,17 +838,32 @@ function LevelCard({
   return (
     <div
       className={
-        /*
-         * The unsupported modifier, and only for unsupported. The stylesheet cannot tell
-         * an unsupported card from a locked one otherwise — both carry
-         * `.levelCard__blocked` — and the two say different things: one is a to-do for
-         * the player, the other a limitation of the game that no progress fixes.
-         */
         card.blockReason === "unsupported"
           ? "levelCard levelCard--unsupported"
           : "levelCard"
       }
+      onPointerDown={(e) => {
+        if (onShowTrackProgress === undefined) return;
+        pressRef.current = startLongPress(entry.id, e.clientX, e.clientY);
+        timerRef.current = setTimeout(() => {
+          if (pressRef.current.active) onShowTrackProgress();
+          clearLongPress();
+        }, LONG_PRESS_MS);
+      }}
+      onPointerMove={(e) => {
+        pressRef.current = moveLongPress(pressRef.current, e.clientX, e.clientY);
+        if (!pressRef.current.active) clearLongPress();
+      }}
+      onPointerUp={clearLongPress}
+      onPointerCancel={clearLongPress}
     >
+      {showInlineProgress &&
+        trackTitle !== undefined &&
+        trackSummary !== undefined && (
+          <span className="levelCard__inlineTrack" aria-hidden="true">
+            {trackTitle}: {trackSummary.completed}/{trackSummary.total}
+          </span>
+        )}
       {/*
         The hit target exists if and only if the card is playable — task 9.4.
 
@@ -977,26 +1142,6 @@ function coloursAt(entry: LevelIndexEntry): number {
   const total = entry.difficulties.get("normal")?.kinds ?? 0;
   const nonColours = entry.goalKinds.length + (entry.greyKinds > 0 ? 1 : 0);
   return Math.max(0, total - nonColours - 1);
-}
-
-/** A track's display name, as upstream's menus spell it. */
-function trackName(track: string): string {
-  switch (track) {
-    case "main":
-      return "Standard";
-    case "weird":
-      return "Weird";
-    case "contrib":
-      return "Contributed";
-    case "game":
-      return "Game";
-    case "extreme":
-      return "Extreme";
-    case "nofx":
-      return "No effects";
-    default:
-      return track;
-  }
 }
 
 /** How the board connects, in words a player can act on. */

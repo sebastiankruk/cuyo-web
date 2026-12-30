@@ -554,13 +554,13 @@ long enough that scrolling to the bottom is the only way to see what exists.
 
 - [x] 6.7 Give every level card a small rendered tile — a miniature of its actual board,
   background and kinds — so the catalogue is scannable by eye rather than by name, and verify a tile matches the level it opens
-- [ ] 6.8 Group the catalogue into collapsible sections within a track, so a track of 20 is
+- [x] 6.8 Group the catalogue into collapsible sections within a track, so a track of 20 is
   navigable, and remember which sections were open
-- [ ] 6.9 Add a name search, so a level that is half-remembered can be found
-- [ ] 6.10 Add a filter by author, since the levels are not all by one person
-- [ ] 6.11 Offer a choice of collection views — by track, by author, by completion, recently
+- [x] 6.9 Add a name search, so a level that is half-remembered can be found
+- [x] 6.10 Add a filter by author, since the levels are not all by one person
+- [x] 6.11 Offer a choice of collection views — by track, by author, by completion, recently
   played — and remember the choice
-- [ ] 6.12 Long-press a level card to show the whole track's progress inline, so the
+- [x] 6.12 Long-press a level card to show the whole track's progress inline, so the
   catalogue can answer "how far through am I" without leaving it
 
 ## 7. Presentation

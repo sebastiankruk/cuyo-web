@@ -76,14 +76,17 @@ export const PROGRESS_KEY = "cuyo.progress.v1";
  * the seen levels would re-show every introduction the player had already read, and
  * nothing would say why.
  */
+export const MAX_RECENT_PLAYS = 20;
+
 export interface StoredState {
   readonly progress: Progress;
   readonly seen: SeenLevels;
+  readonly recent: readonly string[];
 }
 
 /** Nothing played, nothing read. */
 export function emptyState(): StoredState {
-  return { progress: emptyProgress(), seen: NO_LEVELS_SEEN };
+  return { progress: emptyProgress(), seen: NO_LEVELS_SEEN, recent: [] };
 }
 
 /** The shape written to {@link PROGRESS_KEY}. */
@@ -92,6 +95,8 @@ interface StoredDocument {
   readonly records: Record<string, LevelRecord>;
   /** Level ids whose introduction has been dismissed. */
   readonly seen: readonly string[];
+  /** Optional most-recently-played level ids (newest first). */
+  readonly recent?: readonly string[];
 }
 
 /**
@@ -141,7 +146,18 @@ export function readState(store: KeyValueStore = BROWSER_STORE): StoredState {
     }
   }
 
-  return { progress, seen };
+  const rawRecent = (parsed as { recent?: unknown }).recent;
+  const recent: string[] = [];
+  if (Array.isArray(rawRecent)) {
+    for (const id of rawRecent) {
+      if (typeof id === "string" && id !== "" && !recent.includes(id)) {
+        recent.push(id);
+        if (recent.length >= MAX_RECENT_PLAYS) break;
+      }
+    }
+  }
+
+  return { progress, seen, recent };
 }
 
 /** The records half of a read, dropping damaged entries one at a time. */
@@ -178,6 +194,7 @@ export function writeState(
     version: 1,
     records,
     seen: [...state.seen],
+    ...(state.recent.length > 0 ? { recent: state.recent } : {}),
   };
   try {
     store.setItem(PROGRESS_KEY, JSON.stringify(payload));
@@ -204,6 +221,7 @@ export function completeAndStore(
   const next: StoredState = {
     progress: recordCompletion(current.progress, id, difficulty, score),
     seen: current.seen,
+    recent: current.recent,
   };
   writeState(next, store);
   return next;
@@ -224,6 +242,27 @@ export function markIntroductionSeen(
   const next: StoredState = {
     progress: current.progress,
     seen: markSeen(current.seen, id),
+    recent: current.recent,
+  };
+  writeState(next, store);
+  return next;
+}
+
+/** Record a recently played level id (deduplicated, newest first). */
+export function recordRecentPlay(
+  id: string,
+  store: KeyValueStore = BROWSER_STORE,
+): StoredState {
+  const current = readState(store);
+  if (id === "") return current;
+  const recent = [id, ...current.recent.filter((entry) => entry !== id)].slice(
+    0,
+    MAX_RECENT_PLAYS,
+  );
+  const next: StoredState = {
+    progress: current.progress,
+    seen: current.seen,
+    recent,
   };
   writeState(next, store);
   return next;

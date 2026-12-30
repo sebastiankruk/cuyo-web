@@ -769,6 +769,103 @@ button::-moz-focusring {
   margin-bottom: 2rem;
 }
 
+.catalogue__toolbar {
+  display: grid;
+  gap: 0.6rem;
+  margin-bottom: 1.5rem;
+}
+
+.catalogue__search,
+.catalogue__select {
+  width: 100%;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+
+.catalogue__views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.catalogue__viewBtn {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.catalogue__viewBtn[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--panel-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.catalogue__empty {
+  color: var(--muted);
+}
+
+.track__progressBtn {
+  margin-left: auto;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.72rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.track__inlineProgress {
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+.track__section + .track__section {
+  margin-top: 0.75rem;
+}
+
+.track__sectionToggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.45rem 0.75rem;
+  margin-bottom: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+.track__sectionCount {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.levelCard__inlineTrack {
+  position: relative;
+  z-index: 1;
+  grid-column: 1 / -1;
+  font-size: 0.72rem;
+  color: var(--accent);
+  pointer-events: none;
+}
+
 .track__name {
   display: flex;
   align-items: baseline;
