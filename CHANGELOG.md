@@ -10,6 +10,8 @@ something a player can tell.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-30
+
 ### Added
 
 - **Per-level Cual scripting is wired to the live board** so level scripts execute
@@ -208,5 +210,6 @@ The first version that plays the real game.
 - No menus, pause, settings, audio, progress saving or offline play.
 - Levels with a Cual block (`rollenspiel.ld` and others) ignore it.
 
-[Unreleased]: https://github.com/sebastiankruk/cuyo-web/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/sebastiankruk/cuyo-web/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.3.0...v0.4.0
 [0.2.0]: https://github.com/sebastiankruk/cuyo-web/releases/tag/v0.2.0
