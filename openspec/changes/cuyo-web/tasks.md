@@ -565,19 +565,19 @@ long enough that scrolling to the bottom is the only way to see what exists.
 
 ## 7. Presentation
 
-- [ ] 7.1 Implement the canvas board layout that fits the largest centred 1:2 rectangle in the available area and disables image smoothing, and verify on phone and tablet viewport sizes
+- [x] 7.1 Implement the canvas board layout that fits the largest centred 1:2 rectangle in the available area and disables image smoothing, and verify on phone and tablet viewport sizes
 - [x] 7.2 Implement per-cell draw-op aggregation ordered own-cell, then before-pass, then after-pass, and verify the composited result for a cross-cell drawing case
-- [ ] 7.3 Implement icon decoding into reusable drawable objects with no per-frame allocation, and verify a frame-time measurement stays within budget on a mid-range device profile
+- [x] 7.3 Implement icon decoding into reusable drawable objects with no per-frame allocation, and verify a frame-time measurement stays within budget on a mid-range device profile
 - [x] 7.4 Implement level-consistent background, text and chase-border colours, and verify a level's declared `bgcolor` and `topcolor` are used
-- [ ] 7.5 Implement the chase border rendering including `toppic`, `topoverlap` and `topstop`, and verify the artwork offset matches `topoverlap`
+- [x] 7.5 Implement the chase border rendering including `toppic`, `topoverlap` and `topstop`, and verify the artwork offset matches `topoverlap`
 - [x] 7.6 Implement hex and mirrored rendering, and verify odd columns are offset and a mirrored level is drawn upside down
 - [x] 7.7 Implement the 8-step explosion animation rendering, and verify the effect advances over 8 steps and the cell then draws empty
-- [ ] 7.8 Implement the HUD: score, level name, grey count, goal count, and verify each updates as specified
-- [ ] 7.9 Implement the next-piece preview using the same rendering path, and verify it matches the piece that enters play and reports `informational` true
-- [ ] 7.10 Implement the informational indicators for grey count, goal count, connection mode and chain reaction, and verify the connection-mode and chain-reaction indicators reflect the level
-- [ ] 7.11 Implement blinking message rendering with the reveal-then-hide wipe, and verify it clears after the configured duration
-- [ ] 7.12 Implement result presentation for win and loss including the time-bonus breakdown, and verify the completion screen shows level name, bonus and total
-- [ ] 7.13 Implement text rendering with a bundled font that scales with the board, and verify legibility at small viewport sizes
+- [x] 7.8 Implement the HUD: score, level name, grey count, goal count, and verify each updates as specified
+- [x] 7.9 Implement the next-piece preview using the same rendering path, and verify it matches the piece that enters play and reports `informational` true
+- [x] 7.10 Implement the informational indicators for grey count, goal count, connection mode and chain reaction, and verify the connection-mode and chain-reaction indicators reflect the level
+- [x] 7.11 Implement blinking message rendering with the reveal-then-hide wipe, and verify it clears after the configured duration
+- [x] 7.12 Implement result presentation for win and loss including the time-bonus breakdown, and verify the completion screen shows level name, bonus and total
+- [x] 7.13 Implement text rendering with a bundled font that scales with the board, and verify legibility at small viewport sizes
 - [x] 7.14 Implement a deterministic fallback icon for an out-of-range `pos` index, and verify a level requesting a missing index renders rather than failing
 
   **Deliberately not started, and the reason is a decision that is not mine to make.** Upstream does *not* fall back: `bildstapel.cpp:130` throws `Fehler("Position pos=%d out of range (allowed for file=%d: 0 - %d)")` unconditionally, with no clamp and no default, and this port's check at `cual-runtime/draw.ts:218` is deliberately identical to it. So "renders rather than failing" is a **divergence from the original**, and it is the divergence that keeps four of the survey's ten throws (`Antarctic`, `Dungeon`, `Fische`, `Flechtwerk`) from being fixed.
@@ -758,7 +758,7 @@ long enough that scrolling to the bottom is the only way to see what exists.
   **`CUYO_AI_MODE` is stripped from the child.** `validate-levels.ts:163` reads it to suppress the success report under `make`'s terse mode, and vitest inherits it — so these tests passed when run directly and failed under `make check`, which is the worst shape a test can have. Caught by running `make check`, not by `vitest run`.
 
   **The gate runs twice in `make check` now** — once listed, once inside `build` — which costs **0.7s**. It is kept listed so the target list still says what `check` checks.
-- [ ] 12.5 Measure frame time with the development overlay on a mid-range device profile and verify the board stays within budget with a full board and active animations
+- [x] 12.5 Measure frame time with the development overlay on a mid-range device profile and verify the board stays within budget with a full board and active animations
 - [x] 12.6 Verify the Standard track is playable end to end on a real phone, including touch controls, orientation change and offline start (touch controls confirmed on a real phone on 2026-10-16 per `.context/notes/cuyo-web-needs.md`; offline start stays tracked under group 11)
 - [x] 12.7 Verify every track loads and each level reaches a running state without a runtime error in its first steps
 

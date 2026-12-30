@@ -286,7 +286,7 @@ async function mount(width: number, height: number): Promise<HTMLCanvasElement> 
     if (frame !== null) frame(performance.now());
   });
 
-  const canvas = host.querySelector("canvas");
+  const canvas = host.querySelector<HTMLCanvasElement>(".play__canvas");
   if (canvas === null) throw new Error("PlayScreen rendered no canvas");
   return canvas;
 }
@@ -426,7 +426,7 @@ describe("PlayScreen sizes its canvas from the space its parent offers", () => {
       root.render(<PlayScreen level={level} seed={3} onExit={() => undefined} />);
     });
     expect(recorded.observers, "a ResizeObserver was attached").toBeGreaterThan(0);
-    const canvas = host.querySelector("canvas");
+    const canvas = host.querySelector<HTMLCanvasElement>(".play__canvas");
     expect(canvas?.parentElement, "the canvas has a parent to observe").not.toBeNull();
   });
 

@@ -87,6 +87,13 @@ diffing against a running original, because upstream cannot be built in this
 environment: no SDL 1.2, no C++ compiler, no bison/flex. The manual pages contain
 normative worked examples which are encoded as tests — see task group 12.
 
+## Bundled font
+
+The web client bundles **`DejaVuSans.ttf`** in [`public/fonts/`](public/fonts/)
+(task 7.13) for consistent board-scaled canvas and HUD typography. DejaVu Sans
+is distributed under the permissive **Bitstream Vera / DejaVu Fonts** licence
+(free to use, copy, modify, and redistribute with the copyright notice intact).
+
 ## This project
 
 New code in this directory is authored for the Cuyo web port and is licensed

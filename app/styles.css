@@ -1,3 +1,10 @@
+@font-face {
+  font-family: "DejaVu Sans";
+  src: url("/fonts/DejaVuSans.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
 :root {
   --bg: #10131a;
   --panel: #1a1f2b;
@@ -44,7 +51,8 @@ body {
   background: var(--bg);
   color: var(--text);
   font:
-    16px/1.5 system-ui,
+    16px/1.5 "DejaVu Sans",
+    system-ui,
     -apple-system,
     "Segoe UI",
     Roboto,
@@ -234,9 +242,10 @@ button::-moz-focusring {
 
 .play__hud {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 0.9rem;
+  gap: 0.45rem 0.6rem;
+  padding: 0.5rem 0.75rem;
 }
 
 .chip {
@@ -245,6 +254,7 @@ button::-moz-focusring {
   border-radius: 999px;
   padding: 0.35rem 0.75rem;
   font-size: 0.85rem;
+  white-space: nowrap;
 }
 
 .play__title {
@@ -254,11 +264,63 @@ button::-moz-focusring {
      only thing in the bar that says which level you are playing. */
   flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 34rem) {
+  .play__title {
+    flex: 1 1 8rem;
+  }
+}
+
+.play__title strong,
+.play__title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .play__title span {
   color: var(--muted);
   font-size: 0.75rem;
+}
+
+.play__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.play__badge {
+  font-size: 0.7rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.play__badge--chain {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.play__preview {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.play__previewCanvas {
+  display: block;
+  width: 40px;
+  height: 20px;
+  image-rendering: pixelated;
 }
 
 .play__stats {
@@ -323,6 +385,31 @@ button::-moz-focusring {
   color: var(--muted);
 }
 
+.play__overlayLevel {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.play__breakdown {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.2rem 1.25rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.play__breakdown dt {
+  color: var(--muted);
+  text-align: left;
+}
+
+.play__breakdown dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+}
+
 .play__overlayActions {
   display: flex;
   gap: 0.6rem;
@@ -345,9 +432,10 @@ button::-moz-focusring {
 
 .play__controls {
   display: grid;
-  grid-template-columns: 1fr 1.4fr 1fr 1.4fr;
-  gap: 0.5rem;
-  padding: 0.75rem 0.9rem 0.4rem;
+  grid-template-columns:
+    minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 0.45rem;
+  padding: 0.6rem 0.75rem 0.4rem;
 }
 
 .pad {
@@ -421,11 +509,12 @@ button::-moz-focusring {
 
 .play__dev {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0.25rem 1rem 0;
+  gap: 0.15rem 0.75rem;
+  padding: 0.25rem 0.75rem 0;
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-variant-numeric: tabular-nums;
 }
 

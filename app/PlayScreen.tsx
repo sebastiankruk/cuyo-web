@@ -13,10 +13,14 @@ import type { LevelDef } from "../engine/level-format/level-data.ts";
 import { GRX, GRY } from "../engine/game-core/constants.ts";
 import { render } from "../render/board.ts";
 import { boardHeight, boardSizing, boardWidth } from "../render/geometry.ts";
+import { getLevelRenderCache } from "../render/cache.ts";
+import { colourFor as paletteColourFor } from "../render/palette.ts";
+import { renderNextPiece } from "../render/preview.ts";
 import {
-  buildPalette,
-  colourFor as paletteColourFor,
-} from "../render/palette.ts";
+  NO_MESSAGE,
+  advanceMessageWipe,
+} from "../render/message.ts";
+import type { MessageWipeState } from "../render/message.ts";
 import {
   COMMIT as BUILD_COMMIT,
   DIRTY as BUILD_DIRTY,
@@ -90,6 +94,8 @@ interface Props {
 
 interface Hud {
   score: number;
+  scoreBeforeBonus: number;
+  timeBonusPoints: number;
   greys: number;
   goals: number;
   phase: Phase;
@@ -101,6 +107,8 @@ interface Hud {
 
 const INITIAL_HUD: Hud = {
   score: 0,
+  scoreBeforeBonus: 0,
+  timeBonusPoints: 0,
   greys: 0,
   goals: 0,
   phase: "falling",
@@ -109,8 +117,19 @@ const INITIAL_HUD: Hud = {
   failure: null,
 };
 
+const PREVIEW_CELL_PX = 20;
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 export function PlayScreen({ level, seed, onExit, onRestart, onWin }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const previewRef = useRef<HTMLCanvasElement | null>(null);
+  const messageRef = useRef<MessageWipeState>(NO_MESSAGE);
   const loopRef = useRef<GameLoop | null>(null);
   /**
    * The held-key machine, in a ref because it outlives renders and must not be rebuilt.
@@ -251,19 +270,37 @@ export function PlayScreen({ level, seed, onExit, onRestart, onWin }: Props) {
 
     const loop = new GameLoop(sim);
     loopRef.current = loop;
+    messageRef.current = NO_MESSAGE;
 
     let lastHud = 0;
+    let lastFrameAt = performance.now();
+    const previewCtx = previewRef.current?.getContext("2d") ?? null;
+    if (previewCtx !== null) renderNextPiece(previewCtx, sim, PREVIEW_CELL_PX);
+
     loop.subscribe((s) => {
-      render(ctx, s, size);
+      const now = performance.now();
+      const deltaMs = Math.max(0, now - lastFrameAt);
+      lastFrameAt = now;
+      messageRef.current = advanceMessageWipe(
+        messageRef.current,
+        s.message,
+        deltaMs,
+      );
+      render(ctx, s, size, {
+        message: messageRef.current,
+        reducedMotion: prefersReducedMotion(),
+      });
+      if (previewCtx !== null) renderNextPiece(previewCtx, s, PREVIEW_CELL_PX);
       // **The repeat is pumped here, so it obeys the loop.** A held arrow key moves the piece at
       // `DAS_RATE`, and it stops when the game is paused — an interval would have kept firing
       // behind the rules dialog.
       drainHeld();
-      const now = performance.now();
       if (now - lastHud >= HUD_INTERVAL_MS) {
         lastHud = now;
         setHud({
           score: s.score,
+          scoreBeforeBonus: s.scoreBeforeBonus,
+          timeBonusPoints: s.timeBonusPoints,
           greys: s.greyCount,
           goals: s.goalCount,
           phase: s.phase,
@@ -463,6 +500,27 @@ export function PlayScreen({ level, seed, onExit, onRestart, onWin }: Props) {
         >
           How to play
         </button>
+        <div className="play__badges">
+          <span className="play__badge" title={goals.connection.detail}>
+            {goals.connection.label}
+          </span>
+          {goals.targetNeedsChain && (
+            <span
+              className="play__badge play__badge--chain"
+              title="Goal blobs require a chain reaction"
+            >
+              Chain
+            </span>
+          )}
+        </div>
+        <div className="play__preview" aria-label="Next piece preview">
+          <canvas
+            ref={previewRef}
+            className="play__previewCanvas"
+            width={PREVIEW_CELL_PX * 2}
+            height={PREVIEW_CELL_PX}
+          />
+        </div>
         <div className="play__stats">
           <span title="Score">{hud.score}</span>
           <span title="Goal blobs remaining">{hud.goals}</span>
@@ -476,12 +534,7 @@ export function PlayScreen({ level, seed, onExit, onRestart, onWin }: Props) {
             goals.targetArtKey === null
               ? null
               : paletteColourFor(
-                  // The same palette the board is drawn with, built from the level's
-                  // kinds, so the swatch beside "these are the blobs to clear" is the
-                  // colour of those blobs and cannot drift from it.
-                  buildPalette(level.kinds, {
-                    background: level.colours.background,
-                  }),
+                  getLevelRenderCache(level).palette,
                   goalKindIndex(level, goals.targetName),
                 )
           }
@@ -511,7 +564,19 @@ export function PlayScreen({ level, seed, onExit, onRestart, onWin }: Props) {
         {finished && (
           <div className="play__overlay">
             <h2>{hud.phase === "won" ? "Level complete" : "Game over"}</h2>
-            <p>Score {hud.score}</p>
+            <p className="play__overlayLevel">{level.name}</p>
+            {hud.phase === "won" ? (
+              <dl className="play__breakdown">
+                <dt>Base score</dt>
+                <dd>{hud.scoreBeforeBonus || hud.score - hud.timeBonusPoints}</dd>
+                <dt>Time bonus</dt>
+                <dd>{hud.timeBonusPoints}</dd>
+                <dt>Total</dt>
+                <dd>{hud.score}</dd>
+              </dl>
+            ) : (
+              <p>Score {hud.score}</p>
+            )}
             <div className="play__overlayActions">
               <button
                 type="button"

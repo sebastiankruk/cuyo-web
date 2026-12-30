@@ -22,13 +22,12 @@ import {
   GRY,
   hexGeometry,
 } from "../engine/game-core/constants.ts";
-import type { KindColour } from "./palette.ts";
 import type { Simulation } from "../engine/game-core/simulation.ts";
 import {
   MARKER_RADIUS,
+  borderArtworkBand,
   borderBand,
   cellOrigin,
-  markerInk,
   explosionProgress,
   explosionRadius,
   shade,
@@ -36,18 +35,21 @@ import {
   stubRect,
 } from "./geometry.ts";
 import type { BoardFrame, Contacts, Point, Rect } from "./geometry.ts";
-import {
-  buildPalette,
-  colourFor as paletteColourFor,
-  markerFor,
-} from "./palette.ts";
-import type { Palette } from "./palette.ts";
+import { getLevelRenderCache, kindRenderEntry } from "./cache.ts";
+import type { KindRenderEntry, LevelRenderCache } from "./cache.ts";
+import { drawBlinkingMessage } from "./message.ts";
+import type { MessageWipeState } from "./message.ts";
 import {
   aggregateCellDraws,
   iconRectFor,
   resolveIconOrFallback,
 } from "./draw-ops.ts";
 import type { DrawnPicture } from "../engine/cual-runtime/draw.ts";
+
+export interface RenderOptions {
+  readonly message?: MessageWipeState;
+  readonly reducedMotion?: boolean;
+}
 
 function roundRect(
   ctx: CanvasRenderingContext2D,
@@ -64,14 +66,18 @@ function roundRect(
   ctx.closePath();
 }
 
-function drawCell(
+/**
+ * Draws one blob cell using precomputed {@link KindRenderEntry} colours.
+ * Exported so the next-piece preview shares the exact same draw path as the
+ * live board (task 7.9).
+ */
+export function drawCell(
   ctx: CanvasRenderingContext2D,
   f: BoardFrame,
-  colour: string,
+  entry: KindRenderEntry,
   x: number,
   y: number,
   contacts: Contacts,
-  marker: KindColour["marker"],
 ): void {
   const origin = cellOrigin(f, x, y);
   // `stubRect` gives the shape *within* a cell, so it has to be moved to the
@@ -80,13 +86,13 @@ function drawCell(
   // corner and read as one sprite on a blank grid.
   const rect = atOrigin(stubRect(f, contacts), origin);
 
-  ctx.fillStyle = colour;
+  ctx.fillStyle = entry.colour;
   roundRect(ctx, rect, stubRadius(f));
   ctx.fill();
 
   // A highlight along the top edge so the tile reads as a solid object.
   const band = Math.max(1, f.size * 0.16);
-  ctx.strokeStyle = shade(colour, 0.2);
+  ctx.strokeStyle = entry.highlight;
   ctx.lineWidth = Math.max(1, f.size * 0.04);
   ctx.beginPath();
   ctx.moveTo(rect.x + f.size * 0.16, rect.y + band);
@@ -105,7 +111,7 @@ function drawCell(
   // So the shared edge is drawn rather than the gap. The silhouette stays joined
   // while each cell remains countable, which is what the original artwork does:
   // the connection variants tile continuously but each tile keeps its edge.
-  ctx.strokeStyle = shade(colour, -0.28);
+  ctx.strokeStyle = entry.seam;
   ctx.lineWidth = Math.max(1, f.size * 0.05);
   ctx.beginPath();
   if (contacts.left) {
@@ -130,7 +136,7 @@ function drawCell(
   }
   ctx.stroke();
 
-  drawMarker(ctx, f, origin, colour, marker);
+  drawMarker(ctx, f, origin, entry.ink, entry.marker);
 }
 
 /**
@@ -144,14 +150,14 @@ function drawMarker(
   ctx: CanvasRenderingContext2D,
   f: BoardFrame,
   origin: Point,
-  colour: string,
-  marker: KindColour["marker"],
+  ink: string,
+  marker: KindRenderEntry["marker"],
 ): void {
   if (marker === "") return;
   const cx = origin.x + f.size / 2;
   const cy = origin.y + f.size / 2;
   const r = f.size * MARKER_RADIUS;
-  ctx.fillStyle = markerInk(colour);
+  ctx.fillStyle = ink;
   ctx.beginPath();
   if (marker === "dot") {
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -172,7 +178,7 @@ function drawExplosion(
   f: BoardFrame,
   x: number,
   y: number,
-  colour: string,
+  entry: KindRenderEntry,
   step: number,
 ): void {
   const t = explosionProgress(step, EXPLOSION_STEPS);
@@ -185,7 +191,7 @@ function drawExplosion(
   ctx.globalAlpha = Math.max(0, 1 - t);
   const grad = ctx.createRadialGradient(cx, cy, reach * 0.15, cx, cy, reach);
   grad.addColorStop(0, "#ffffff");
-  grad.addColorStop(0.4, shade(colour, 0.3));
+  grad.addColorStop(0.4, entry.highlight);
   grad.addColorStop(1, "rgba(255,150,20,0)");
   ctx.fillStyle = grad;
   ctx.beginPath();
@@ -198,11 +204,11 @@ function drawExplosion(
 function drawFallbackIcon(
   ctx: CanvasRenderingContext2D,
   rect: Rect,
-  colour: string,
+  entry: KindRenderEntry,
   seed: number,
 ): void {
   ctx.save();
-  ctx.fillStyle = shade(colour, -0.35);
+  ctx.fillStyle = entry.fallbackBg;
   ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
   ctx.strokeStyle = "#f5d76e";
   ctx.lineWidth = Math.max(1, rect.w * 0.08);
@@ -222,7 +228,7 @@ function drawFallbackIcon(
 function drawLayeredOps(
   ctx: CanvasRenderingContext2D,
   f: BoardFrame,
-  palette: Palette,
+  cache: LevelRenderCache,
   sim: Simulation,
   x: number,
   y: number,
@@ -241,24 +247,25 @@ function drawLayeredOps(
     };
     const iconCount = sim.level.kinds[op.kind]?.pictureCounts[op.file] ?? 0;
     const resolved = resolveIconOrFallback(op.pos, iconCount);
-    const colour = paletteColourFor(palette, op.kind);
+    const entry = kindRenderEntry(cache, op.kind);
     if (!resolved.ok) {
-      drawFallbackIcon(ctx, rect, colour, resolved.fallbackSeed);
+      drawFallbackIcon(ctx, rect, entry, resolved.fallbackSeed);
       continue;
     }
     ctx.save();
     ctx.globalAlpha = op.level < 0 ? 0.65 : 0.9;
-    ctx.fillStyle = shade(colour, op.level < 0 ? -0.15 : 0.15);
+    ctx.fillStyle = op.level < 0 ? entry.seam : entry.highlight;
     ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
     ctx.restore();
   }
 }
 
-/** Renders the board, the falling piece and the chase border. */
+/** Renders the board, the falling piece, the chase border and optional message. */
 export function render(
   ctx: CanvasRenderingContext2D,
   sim: Simulation,
   size: number,
+  options?: RenderOptions,
 ): void {
   const level = sim.level;
   const f: BoardFrame = {
@@ -269,15 +276,11 @@ export function render(
   const width = 10 * size;
   const height = 20 * size;
 
-  // One palette per frame, built from the level rather than per blob. Building it per
-  // blob would be the same work done a hundred times and would make the assignment
-  // order-dependent, so the same two kinds could get different colours on different
-  // frames. Cheap to build, and the only way it can be got wrong is to hash keys
-  // independently - which is what this replaced.
-  const palette: Palette = buildPalette(level.kinds, {
-    background: level.colours.background,
-  });
+  // Cached per `LevelDef` instance so frames do not rebuild the perceptual
+  // palette or reallocate derived shade strings (task 7.3).
+  const cache = getLevelRenderCache(level);
 
+  ctx.imageSmoothingEnabled = false;
   ctx.save();
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = level.colours.background;
@@ -286,6 +289,28 @@ export function render(
   const band = borderBand(f, sim.borderPx / GRIC);
   ctx.fillStyle = level.colours.top;
   if (band.h > 0) ctx.fillRect(band.x, band.y, band.w, band.h);
+  const topOverlap = level.topOverlap ?? 0;
+  if ((level.topPic !== undefined && level.topPic !== "") || topOverlap > 0) {
+    const art = borderArtworkBand(
+      f,
+      sim.borderPx / GRIC,
+      topOverlap,
+      level.hetzrandStop,
+    );
+    if (art.h > 0) {
+      ctx.fillStyle = shade(level.colours.top, -0.22);
+      ctx.fillRect(art.x, art.y, art.w, art.h);
+      ctx.strokeStyle = shade(level.colours.top, 0.25);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const stripe = Math.max(4, Math.round(size * 0.5));
+      for (let sx = 0; sx < width; sx += stripe) {
+        ctx.moveTo(sx, art.y);
+        ctx.lineTo(sx + stripe * 0.5, art.y + art.h);
+      }
+      ctx.stroke();
+    }
+  }
 
   // Faint grid, so empty cells and the hex offset stay legible.
   ctx.strokeStyle = "rgba(128,128,128,0.2)";
@@ -300,32 +325,24 @@ export function render(
   for (const { x, y } of sim.board.occupied()) {
     const blob = sim.board.at(x, y);
     if (blob === null) continue;
-    const colour = paletteColourFor(palette, blob.kind);
+    const entry = kindRenderEntry(cache, blob.kind);
     if (blob.exploding !== 0) {
-      drawExplosion(ctx, f, x, y, colour, blob.exploding);
+      drawExplosion(ctx, f, x, y, entry, blob.exploding);
       continue;
     }
     const same = (dx: number, dy: number): boolean => {
       const other = sim.board.at(x + dx, y + dy);
       return other !== null && other.kind === blob.kind;
     };
-    drawCell(
-      ctx,
-      f,
-      colour,
-      x,
-      y,
-      {
-        up: same(0, -1),
-        down: same(0, 1),
-        left: same(-1, 0),
-        right: same(1, 0),
-      },
-      markerFor(palette, blob.kind),
-    );
+    drawCell(ctx, f, entry, x, y, {
+      up: same(0, -1),
+      down: same(0, 1),
+      left: same(-1, 0),
+      right: same(1, 0),
+    });
     const cellOps = sim.cellPicturesAt(x, y);
     if (cellOps.some((op) => op.level !== 0)) {
-      drawLayeredOps(ctx, f, palette, sim, x, y, cellOps);
+      drawLayeredOps(ctx, f, cache, sim, x, y, cellOps);
     }
   }
 
@@ -350,14 +367,25 @@ export function render(
       drawCell(
         ctx,
         f,
-        paletteColourFor(palette, p.blob.kind),
+        kindRenderEntry(cache, p.blob.kind),
         p.x,
         p.y,
         isolated,
-        markerFor(palette, p.blob.kind),
       );
     }
     ctx.globalAlpha = 1;
+  }
+
+  if (options?.message !== undefined && options.message.text !== "") {
+    drawBlinkingMessage(
+      ctx,
+      options.message,
+      width,
+      height,
+      size,
+      level.colours.text,
+      options.reducedMotion ?? false,
+    );
   }
 
   ctx.restore();

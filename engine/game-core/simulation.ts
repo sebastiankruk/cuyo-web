@@ -194,6 +194,10 @@ export class Simulation {
   }
 
   score = 0;
+  /** Score before entering the time-bonus phase (task 7.12). */
+  scoreBeforeBonus = 0;
+  /** Total bonus points paid during the time-bonus phase (task 7.12). */
+  timeBonusPoints = 0;
   /** Steps elapsed since the level started. */
   time = 0;
   /** Chase border position in pixels from the top. */
@@ -383,6 +387,8 @@ export class Simulation {
     this.board.clear();
     this.random.restart();
     this.score = 0;
+    this.scoreBeforeBonus = 0;
+    this.timeBonusPoints = 0;
     this.time = 0;
     this.borderPx = 0;
     this.pendingGreys = 0;
@@ -1138,6 +1144,7 @@ export class Simulation {
    */
   private stepTimeBonus(): void {
     this.score += POINTS_PER_TIME_BONUS;
+    this.timeBonusPoints += POINTS_PER_TIME_BONUS;
     const target = this.bonusTargetPx();
     this.borderPx = Math.min(this.borderPx + BONUS_SPEED, target);
     if (this.borderPx >= target) this.phase = "won";
@@ -1404,6 +1411,8 @@ export class Simulation {
         case "spawningGreys": {
           if (this.spawnGreys()) continue;
           if (this.goalCount === 0) {
+            this.scoreBeforeBonus = this.score;
+            this.timeBonusPoints = 0;
             this.phase = "timeBonus";
             return;
           }
