@@ -43,6 +43,8 @@ import {
 } from "./settings-storage.ts";
 import type { Settings } from "./settings-storage.ts";
 import { syncPortraitLock } from "./orientation.ts";
+import { createInstallController, registerPwa } from "./pwa.ts";
+import type { InstallState } from "./pwa.ts";
 import {
   currentScreen,
   initialRouter,
@@ -112,6 +114,9 @@ export function App() {
   const [loadError, setLoadError] = useState<LoadError | null>(null);
   const [blocked, setBlocked] = useState<BlockedInfo | null>(null);
   const [activeGame, setActiveGame] = useState<ActiveGame | null>(null);
+  const [canInstall, setCanInstall] = useState(false);
+  const [updateReady, setUpdateReady] = useState(false);
+  const installRef = useRef<InstallState | null>(null);
   const runCounter = useRef(1);
 
   const screen = currentScreen(router);
@@ -119,6 +124,13 @@ export function App() {
   useEffect(() => {
     setStored(readState());
     setSettings(readSettings());
+    const install = createInstallController(setCanInstall);
+    installRef.current = install;
+    void registerPwa({ onUpdateReady: () => setUpdateReady(true) });
+    return () => {
+      install.dispose();
+      installRef.current = null;
+    };
   }, []);
 
   const updateSettings = useCallback((patch: Partial<Settings>) => {
@@ -315,6 +327,19 @@ export function App() {
         </main>
       )}
 
+      {updateReady && screen !== "playing" && (
+        <div className="updateBanner" role="status">
+          <span>Update ready</span>
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={() => window.location.reload()}
+          >
+            Reload
+          </button>
+        </div>
+      )}
+
       {!showPlay &&
         blocked === null &&
         loading === null &&
@@ -323,6 +348,10 @@ export function App() {
           <MainMenu
             hasPausedGame={activeGame !== null}
             nextLevelName={nextEntry?.name ?? null}
+            canInstall={canInstall}
+            onInstall={() => {
+              void installRef.current?.promptInstall();
+            }}
             onPlay={() => {
               if (nextEntry !== null) start(nextEntry, "normal");
             }}
@@ -382,6 +411,8 @@ export function App() {
 function MainMenu({
   hasPausedGame,
   nextLevelName,
+  canInstall,
+  onInstall,
   onPlay,
   onResume,
   onRestart,
@@ -390,6 +421,8 @@ function MainMenu({
 }: {
   readonly hasPausedGame: boolean;
   readonly nextLevelName: string | null;
+  readonly canInstall: boolean;
+  readonly onInstall: () => void;
   readonly onPlay: () => void;
   readonly onResume: () => void;
   readonly onRestart: () => void;
@@ -428,6 +461,11 @@ function MainMenu({
         <button type="button" className="btn" onClick={onSettings}>
           Settings
         </button>
+        {canInstall && (
+          <button type="button" className="btn" onClick={onInstall}>
+            Install App
+          </button>
+        )}
       </nav>
       <LicenceFooter />
     </main>

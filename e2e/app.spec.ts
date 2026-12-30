@@ -187,4 +187,79 @@ test.describe("cuyo-web end-to-end", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".play__overlay--pause")).toBeVisible();
   });
+
+  test("serves valid web app manifest and reachable original icons (11.1)", async ({
+    request,
+  }) => {
+    const res = await request.get("/manifest.webmanifest");
+    expect(res.status()).toBe(200);
+    const manifest = (await res.json()) as {
+      name: string;
+      display: string;
+      icons: { src: string; purpose?: string }[];
+    };
+    expect(manifest.name).toBe("Cuyo");
+    expect(manifest.display).toBe("standalone");
+    expect(manifest.icons.length).toBeGreaterThanOrEqual(3);
+    for (const icon of manifest.icons) {
+      const iconRes = await request.get(icon.src);
+      expect(iconRes.status(), icon.src).toBe(200);
+    }
+  });
+
+  test("launches and plays fully offline after service worker precache (11.2, 11.3, 11.6)", async ({
+    page,
+    context,
+  }) => {
+    await page.goto("/");
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    // Ensure the active worker controls this client before going offline.
+    await page.reload();
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+
+    const failedRequests: string[] = [];
+    page.on("requestfailed", (req) => {
+      failedRequests.push(`${req.method()} ${req.url()}`);
+    });
+
+    await context.setOffline(true);
+    try {
+      await page.reload();
+      await expect(page.getByRole("heading", { name: "Cuyo" })).toBeVisible();
+      await page.getByRole("button", { name: "Level Select" }).click();
+      await page.locator("section.track").first().getByRole("button", { name: "Play Noseballs" }).click();
+      await page.getByRole("button", { name: "Start" }).click();
+      await expect(page.locator("canvas.play__canvas")).toBeVisible();
+      expect(failedRequests).toEqual([]);
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+
+  test("persists settings/progress across reload and recovers from corrupt storage (11.4, 11.5)", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Settings" }).click();
+    const checks = page.locator('input[type="checkbox"]');
+    await checks.nth(0).check();
+    await checks.nth(3).check();
+    await page.reload();
+    await page.getByRole("button", { name: "Settings" }).click();
+    await expect(page.locator('input[type="checkbox"]').nth(0)).toBeChecked();
+    await expect(page.locator('input[type="checkbox"]').nth(3)).toBeChecked();
+
+    await page.evaluate(() => {
+      localStorage.setItem("cuyo.progress.v1", "{bad-json");
+      localStorage.setItem("cuyo.settings.v1", "{bad-json");
+      localStorage.setItem("cuyo.catalogue.v1", "{bad-json");
+    });
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Cuyo" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Play Noseballs" })).toBeVisible();
+  });
 });
