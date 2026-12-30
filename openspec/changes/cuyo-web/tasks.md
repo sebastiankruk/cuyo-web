@@ -588,7 +588,7 @@ long enough that scrolling to the bottom is the only way to see what exists.
 
 ## 8. Art Pipeline
 
-- [ ] 8.0 Make kinds distinguishable by **shape**, not only colour
+- [x] 8.0 Make kinds distinguishable by **shape**, not only colour
 
   The palette now keeps every level's kinds at least 20 ΔE apart, and that has a hard
   ceiling: two of the 79 levels have more colour kinds than colour can separate —
@@ -617,11 +617,11 @@ long enough that scrolling to the bottom is the only way to see what exists.
   commit as a licence change makes the licence change harder to review, which is the
   opposite of what the licence change is for.
 
-- [ ] 8.1 Define the authored base-tile format (shape, palette, material treatment) and verify a tile can be authored and rendered at board scale
-- [ ] 8.2 Implement the variant compositor for `schema16`, `schema5`, `schema4`, `schemaDiag16` and `schemaDiag2`, and verify generated variants tile seamlessly against the Cual code of `hormone`, `elemente` and `maennchen`
-- [ ] 8.3 Implement the hex variant compositor for `schemaHex4` and `schemaHex8`, and verify the generated set is complete for `unmoeglich`
-- [ ] 8.4 Spike the compositor against a tiling level (`kacheln4`, `kacheln6`) and record the outcome; if it cannot cover them, adopt per-level art overrides and verify that path works on one level
-- [ ] 8.5 Author base tiles for every kind referenced by the Standard-track levels and verify each level renders with no missing-icon fallback
+- [x] 8.1 Define the authored base-tile format (shape, palette, material treatment) and verify a tile can be authored and rendered at board scale
+- [x] 8.2 Implement the variant compositor for `schema16`, `schema5`, `schema4`, `schemaDiag16` and `schemaDiag2`, and verify generated variants tile seamlessly against the Cual code of `hormone`, `elemente` and `maennchen`
+- [x] 8.3 Implement the hex variant compositor for `schemaHex4` and `schemaHex8`, and verify the generated set is complete for `unmoeglich`
+- [x] 8.4 Spike the compositor against a tiling level (`kacheln4`, `kacheln6`) and record the outcome; if it cannot cover them, adopt per-level art overrides and verify that path works on one level
+- [x] 8.5 Author base tiles for every kind referenced by the Standard-track levels and verify each level renders with no missing-icon fallback
 - [ ] 8.6 Author base tiles for the remaining tracks' kinds and verify all 81 levels render with no missing-icon fallback
 - [x] 8.7 Add a build assertion that no file from `cuyo-2.1.0/data/pics` appears in `dist/`, and verify the assertion fails when a sprite is deliberately copied in
 - [ ] 8.8 Review the Standard track visually as an art milestone and record sign-off before extending to the long tail

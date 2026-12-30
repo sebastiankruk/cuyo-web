@@ -6,23 +6,34 @@
 /**
  * Canvas board renderer.
  *
- * All geometry, colour and layout maths lives in `./geometry.ts`, which is
- * canvas-free and unit-tested in Node. This module holds only the `fill` and
+ * All geometry, colour and layout maths lives in `./geometry.ts` and `./art/*`, which
+ * are canvas-free and unit-tested in Node. This module holds only the `fill` and
  * `stroke` calls that genuinely need a rendering context.
  *
- * Artwork is generated procedurally from each kind's art key (design decision 7:
- * an authored base tile per kind plus a variant compositor). Until real art
- * exists the base tile is derived from the key, so kinds stay visually distinct
- * and the game is playable.
+ * Artwork uses clean flat-vector geometric base tiles (tasks 8.0–8.5) combined with
+ * procedural connection compositors (`schema16`, `schema5`, `schema4`, `schemaDiag16`,
+ * `schemaDiag2`, `schemaHex4`, `schemaHex8`) and per-level tiling overrides for
+ * `kacheln4`/`kacheln6`.
  */
 
 import {
   EXPLOSION_STEPS,
   GRIC,
   GRY,
+  NeighbourMode,
+  columnShift,
   hexGeometry,
 } from "../engine/game-core/constants.ts";
 import type { Simulation } from "../engine/game-core/simulation.ts";
+import { materialStrokes, motifStrokes } from "./art/base-tile.ts";
+import type { PathCmd, Polyline } from "./art/base-tile.ts";
+import {
+  composeHexBody,
+  composeQuarterVariant,
+  composeSquareBody,
+} from "./art/compositor.ts";
+import type { HexContacts, SquareContacts } from "./art/compositor.ts";
+import { hasTilingOverride, resolveTilingOverride } from "./art/tiling-override.ts";
 import {
   MARKER_RADIUS,
   borderArtworkBand,
@@ -31,8 +42,6 @@ import {
   explosionProgress,
   explosionRadius,
   shade,
-  stubRadius,
-  stubRect,
 } from "./geometry.ts";
 import type { BoardFrame, Contacts, Point, Rect } from "./geometry.ts";
 import { getLevelRenderCache, kindRenderEntry } from "./cache.ts";
@@ -51,25 +60,49 @@ export interface RenderOptions {
   readonly reducedMotion?: boolean;
 }
 
-function roundRect(
-  ctx: CanvasRenderingContext2D,
-  r: Rect,
-  radius: number,
-): void {
-  const rad = Math.max(0, Math.min(radius, r.w / 2, r.h / 2));
-  ctx.beginPath();
-  ctx.moveTo(r.x + rad, r.y);
-  ctx.arcTo(r.x + r.w, r.y, r.x + r.w, r.y + r.h, rad);
-  ctx.arcTo(r.x + r.w, r.y + r.h, r.x, r.y + r.h, rad);
-  ctx.arcTo(r.x, r.y + r.h, r.x, r.y, rad);
-  ctx.arcTo(r.x, r.y, r.x + r.w, r.y, rad);
-  ctx.closePath();
+export interface DrawCellExtra {
+  readonly hexContacts?: HexContacts;
+  readonly diagContacts?: Pick<SquareContacts, "nw" | "ne" | "se" | "sw">;
 }
 
+function replayPath(ctx: CanvasRenderingContext2D, cmds: readonly PathCmd[]): void {
+  ctx.beginPath();
+  for (const cmd of cmds) {
+    if (cmd.op === "M") ctx.moveTo(cmd.x, cmd.y);
+    else if (cmd.op === "L") ctx.lineTo(cmd.x, cmd.y);
+    else if (cmd.op === "A") ctx.arcTo(cmd.x1, cmd.y1, cmd.x2, cmd.y2, cmd.r);
+    else ctx.closePath();
+  }
+}
+
+function strokePolylines(
+  ctx: CanvasRenderingContext2D,
+  lines: readonly Polyline[],
+): void {
+  if (lines.length === 0) return;
+  ctx.beginPath();
+  for (const line of lines) {
+    if (line.length < 2) continue;
+    ctx.moveTo(line[0]!.x, line[0]!.y);
+    for (let i = 1; i < line.length; i++) {
+      ctx.lineTo(line[i]!.x, line[i]!.y);
+    }
+  }
+  ctx.stroke();
+}
+
+const HOLLOW_MARKER_MOTIFS: ReadonlySet<string> = new Set([
+  "ring",
+  "frame",
+  "corners",
+  "hex-inner",
+  "diamond",
+]);
+
 /**
- * Draws one blob cell using precomputed {@link KindRenderEntry} colours.
- * Exported so the next-piece preview shares the exact same draw path as the
- * live board (task 7.9).
+ * Draws one blob cell using precomputed {@link KindRenderEntry} colours and flat-vector
+ * geometric base-tile spec. Exported so the next-piece preview shares the exact same
+ * draw path as the live board (task 7.9).
  */
 export function drawCell(
   ctx: CanvasRenderingContext2D,
@@ -78,73 +111,64 @@ export function drawCell(
   x: number,
   y: number,
   contacts: Contacts,
+  extra?: DrawCellExtra,
 ): void {
   const origin = cellOrigin(f, x, y);
-  // `stubRect` gives the shape *within* a cell, so it has to be moved to the
-  // cell's origin before it is filled. This was missing: every blob was filled at
-  // the same near-origin rectangle, so the whole board piled up in the top-left
-  // corner and read as one sprite on a blank grid.
-  const rect = atOrigin(stubRect(f, contacts), origin);
+  const fullContacts: SquareContacts =
+    extra?.diagContacts !== undefined
+      ? { ...contacts, ...extra.diagContacts }
+      : contacts;
+
+  const composed =
+    extra?.hexContacts !== undefined
+      ? composeHexBody(f, extra.hexContacts, origin)
+      : composeSquareBody(entry.tile, f, fullContacts, origin);
 
   ctx.fillStyle = entry.colour;
-  roundRect(ctx, rect, stubRadius(f));
+  replayPath(ctx, composed.body);
   ctx.fill();
 
-  // A highlight along the top edge so the tile reads as a solid object.
-  const band = Math.max(1, f.size * 0.16);
-  ctx.strokeStyle = entry.highlight;
-  ctx.lineWidth = Math.max(1, f.size * 0.04);
-  ctx.beginPath();
-  ctx.moveTo(rect.x + f.size * 0.16, rect.y + band);
-  ctx.lineTo(rect.x + rect.w - f.size * 0.16, rect.y + band);
-  ctx.stroke();
+  // Clean flat-vector material trim strokes.
+  const mat = materialStrokes(entry.tile.material, composed.rect, f.size);
+  if (mat.highlight.length > 0) {
+    ctx.strokeStyle = entry.highlight;
+    ctx.lineWidth = Math.max(1, f.size * 0.045);
+    strokePolylines(ctx, mat.highlight);
+  }
+  if (mat.seam.length > 0) {
+    ctx.strokeStyle = entry.seam;
+    ctx.lineWidth = Math.max(1, f.size * 0.04);
+    strokePolylines(ctx, mat.seam);
+  }
 
-  // A seam along each edge that touches a same-kind neighbour.
-  //
-  // Touching blobs deliberately meet with no gap, so that a run of them reads as
-  // one shape - that is the whole point of the connection artwork upstream, and it
-  // is how you tell at a glance which blobs are joined. But with no seam at all a
-  // six-blob group renders as one large rectangle of colour, and counting the
-  // blobs is impossible, which is not a small thing when the win condition is
-  // "connect six of these".
-  //
-  // So the shared edge is drawn rather than the gap. The silhouette stays joined
-  // while each cell remains countable, which is what the original artwork does:
-  // the connection variants tile continuously but each tile keeps its edge.
-  ctx.strokeStyle = entry.seam;
-  ctx.lineWidth = Math.max(1, f.size * 0.05);
-  ctx.beginPath();
-  if (contacts.left) {
-    const sx = rect.x;
-    ctx.moveTo(sx, rect.y + (contacts.up ? 0 : f.size * 0.2));
-    ctx.lineTo(sx, rect.y + rect.h - (contacts.down ? 0 : f.size * 0.2));
+  // Countable edge seams along active neighbour contacts.
+  if (composed.seams.length > 0) {
+    ctx.strokeStyle = entry.seam;
+    ctx.lineWidth = Math.max(1, f.size * 0.05);
+    strokePolylines(ctx, composed.seams);
   }
-  if (contacts.right) {
-    const sx = rect.x + rect.w;
-    ctx.moveTo(sx, rect.y + (contacts.up ? 0 : f.size * 0.2));
-    ctx.lineTo(sx, rect.y + rect.h - (contacts.down ? 0 : f.size * 0.2));
+
+  // Flat-vector inner geometric motif (stroke-only: keeps 1 body fill per cell
+  // and avoids `arc`/`rect` so role markers stay unambiguous). On goal/grey blobs
+  // only hollow framing motifs draw so the centre dot/square stays uncluttered.
+  const showMotif =
+    entry.tile.motif !== "none" &&
+    f.size >= 10 &&
+    (entry.marker === "" || HOLLOW_MARKER_MOTIFS.has(entry.tile.motif));
+  if (showMotif) {
+    const motifLines = motifStrokes(entry.tile.motif, origin, f.size);
+    if (motifLines.length > 0) {
+      ctx.strokeStyle = entry.ink;
+      ctx.lineWidth = Math.max(1, f.size * 0.06);
+      strokePolylines(ctx, motifLines);
+    }
   }
-  if (contacts.up) {
-    const sy = rect.y;
-    ctx.moveTo(rect.x + (contacts.left ? 0 : f.size * 0.2), sy);
-    ctx.lineTo(rect.x + rect.w - (contacts.right ? 0 : f.size * 0.2), sy);
-  }
-  if (contacts.down) {
-    const sy = rect.y + rect.h;
-    ctx.moveTo(rect.x + (contacts.left ? 0 : f.size * 0.2), sy);
-    ctx.lineTo(rect.x + rect.w - (contacts.right ? 0 : f.size * 0.2), sy);
-  }
-  ctx.stroke();
 
   drawMarker(ctx, f, origin, entry.ink, entry.marker);
 }
 
 /**
- * Marks a blob whose role makes it special: the goal blobs to clear, or the greys.
- *
- * A dot for the goal and a square for the grey, so the two are distinguishable from
- * each other as well as from an ordinary blob - a player clearing greys and goals
- * in the same level needs to tell them apart at a glance.
+ * Marks a blob whose role makes it special: a dot for goals, a square for greys.
  */
 function drawMarker(
   ctx: CanvasRenderingContext2D,
@@ -165,11 +189,6 @@ function drawMarker(
     ctx.rect(cx - r, cy - r, r * 2, r * 2);
   }
   ctx.fill();
-}
-
-/** A rect moved by an offset. */
-function atOrigin(r: Rect, origin: Point): Rect {
-  return { x: r.x + origin.x, y: r.y + origin.y, w: r.w, h: r.h };
 }
 
 /** Fades and blooms an exploding blob over its animation. */
@@ -245,19 +264,82 @@ function drawLayeredOps(
       w: clip.source.w,
       h: clip.source.h,
     };
-    const iconCount = sim.level.kinds[op.kind]?.pictureCounts[op.file] ?? 0;
-    const resolved = resolveIconOrFallback(op.pos, iconCount);
+    const kindDef = sim.level.kinds[op.kind];
+    const picKey = kindDef?.pictures[op.file] ?? kindDef?.artKey ?? "";
+    const iconCount = kindDef?.pictureCounts[op.file] ?? 0;
     const entry = kindRenderEntry(cache, op.kind);
+
+    // Task 8.4: check per-level tiling override registry before generic fallback.
+    if (hasTilingOverride(picKey)) {
+      const geo = resolveTilingOverride(picKey, op.pos, rect);
+      if (geo === null) {
+        const res = resolveIconOrFallback(op.pos, iconCount);
+        drawFallbackIcon(ctx, rect, entry, res.ok ? 0 : res.fallbackSeed);
+        continue;
+      }
+      ctx.save();
+      ctx.globalAlpha = op.level < 0 ? 0.72 : 0.92;
+      ctx.strokeStyle = geo.accentIndex % 2 === 0 ? entry.highlight : entry.ink;
+      ctx.lineWidth = Math.max(1, f.size * 0.05);
+      strokePolylines(ctx, geo.facets);
+      ctx.restore();
+      continue;
+    }
+
+    const resolved = resolveIconOrFallback(op.pos, iconCount);
     if (!resolved.ok) {
       drawFallbackIcon(ctx, rect, entry, resolved.fallbackSeed);
       continue;
     }
+    const overlayLines = composeQuarterVariant(
+      entry.tile.schema,
+      op.pos,
+      op.quarter,
+      rect,
+    );
     ctx.save();
     ctx.globalAlpha = op.level < 0 ? 0.65 : 0.9;
     ctx.fillStyle = op.level < 0 ? entry.seam : entry.highlight;
     ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    if (overlayLines.length > 0) {
+      ctx.strokeStyle = entry.ink;
+      ctx.lineWidth = Math.max(1, f.size * 0.04);
+      strokePolylines(ctx, overlayLines);
+    }
     ctx.restore();
   }
+}
+
+function hexContactsFor(
+  sim: Simulation,
+  f: BoardFrame,
+  x: number,
+  y: number,
+  kind: number,
+): HexContacts {
+  const shifted = columnShift(f.hex, false, x);
+  const dyUp = shifted ? 0 : -1;
+  const dyDn = shifted ? 1 : 0;
+  const same = (dx: number, dy: number): boolean => {
+    const other = sim.board.at(x + dx, y + dy);
+    return other !== null && other.kind === kind;
+  };
+  return {
+    n: same(0, -1),
+    s: same(0, 1),
+    nw: same(-1, dyUp),
+    ne: same(1, dyUp),
+    sw: same(-1, dyDn),
+    se: same(1, dyDn),
+  };
+}
+
+function hasDiagonalNeighbours(mode: NeighbourMode): boolean {
+  return (
+    mode === NeighbourMode.Diagonal ||
+    mode === NeighbourMode.Eight ||
+    mode === NeighbourMode.Knight
+  );
 }
 
 /** Renders the board, the falling piece, the chase border and optional message. */
@@ -275,9 +357,11 @@ export function render(
   };
   const width = 10 * size;
   const height = 20 * size;
+  const isHex = f.hex.enabled;
+  const useDiag = hasDiagonalNeighbours(level.neighbours);
 
   // Cached per `LevelDef` instance so frames do not rebuild the perceptual
-  // palette or reallocate derived shade strings (task 7.3).
+  // palette, base-tile assignments, or shade strings (task 7.3).
   const cache = getLevelRenderCache(level);
 
   ctx.imageSmoothingEnabled = false;
@@ -334,20 +418,39 @@ export function render(
       const other = sim.board.at(x + dx, y + dy);
       return other !== null && other.kind === blob.kind;
     };
-    drawCell(ctx, f, entry, x, y, {
-      up: same(0, -1),
-      down: same(0, 1),
-      left: same(-1, 0),
-      right: same(1, 0),
-    });
+    const extra: DrawCellExtra | undefined = isHex
+      ? { hexContacts: hexContactsFor(sim, f, x, y, blob.kind) }
+      : useDiag
+        ? {
+            diagContacts: {
+              nw: same(-1, -1),
+              ne: same(1, -1),
+              sw: same(-1, 1),
+              se: same(1, 1),
+            },
+          }
+        : undefined;
+    drawCell(
+      ctx,
+      f,
+      entry,
+      x,
+      y,
+      {
+        up: same(0, -1),
+        down: same(0, 1),
+        left: same(-1, 0),
+        right: same(1, 0),
+      },
+      extra,
+    );
     const cellOps = sim.cellPicturesAt(x, y);
     if (cellOps.some((op) => op.level !== 0)) {
       drawLayeredOps(ctx, f, cache, sim, x, y, cellOps);
     }
   }
 
-  // The falling piece is drawn above everything, as upstream does. It gets no
-  // connecting stubs: nothing on the board is connected to it yet.
+  // The falling piece is drawn above everything, as upstream does.
   const piece = sim.fall;
   if (piece !== null) {
     ctx.globalAlpha = 0.95;
@@ -357,13 +460,11 @@ export function render(
       left: false,
       right: false,
     };
+    const noHex: HexContacts | undefined = isHex
+      ? { n: false, ne: false, se: false, s: false, sw: false, nw: false }
+      : undefined;
     for (const p of sim.piecePositions(piece)) {
       if (p.y < 0 || p.y >= GRY) continue;
-      // The blob comes from the position, not from a guess about which half of the
-      // piece sits where. `fallingBlob` inferred it from the column, which cannot
-      // work for a vertical piece: both of its cells share one column, so the
-      // lower blob was reported for both and a two-colour piece looked like a
-      // single colour until it was rotated again.
       drawCell(
         ctx,
         f,
@@ -371,6 +472,7 @@ export function render(
         p.x,
         p.y,
         isolated,
+        noHex !== undefined ? { hexContacts: noHex } : undefined,
       );
     }
     ctx.globalAlpha = 1;
