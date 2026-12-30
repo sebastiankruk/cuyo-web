@@ -6,17 +6,21 @@
 // a port of.
 
 /**
- * Generates original Cuyo Android mipmap launcher icons into
- * `android/app/src/main/res/mipmap-*` using `scripts/generate-icons.mjs`.
+ * Syncs Cuyo Android mipmap launcher icons into `android/app/src/main/res/mipmap-*`.
+ *
+ * Prefers `public/icons/icon-512.png` (ingested brand icon) so Android builds always
+ * match the PWA icon; falls back to `scripts/generate-icons.mjs` if absent.
  */
 
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderIconPng } from "./generate-icons.mjs";
+import { decodePng, encodePng, resizeRgba } from "./ingest-brand-icon.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const RES_DIR = join(ROOT, "android", "app", "src", "main", "res");
+const BRAND_ICON = join(ROOT, "public", "icons", "icon-512.png");
 
 const DENSITIES = [
   { dir: "mipmap-mdpi", launcher: 48, foreground: 108 },
@@ -31,11 +35,26 @@ if (!existsSync(RES_DIR)) {
   process.exit(0);
 }
 
+const brandImg = existsSync(BRAND_ICON) ? decodePng(readFileSync(BRAND_ICON)) : null;
+
 for (const d of DENSITIES) {
   const out = join(RES_DIR, d.dir);
   mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, "ic_launcher.png"), renderIconPng(d.launcher, false));
-  writeFileSync(join(out, "ic_launcher_round.png"), renderIconPng(d.launcher, false));
-  writeFileSync(join(out, "ic_launcher_foreground.png"), renderIconPng(d.foreground, true));
+  if (brandImg !== null) {
+    const launcher = encodePng(d.launcher, d.launcher, resizeRgba(brandImg, d.launcher, 1));
+    const foreground = encodePng(
+      d.foreground,
+      d.foreground,
+      resizeRgba(brandImg, d.foreground, 0.72),
+    );
+    writeFileSync(join(out, "ic_launcher.png"), launcher);
+    writeFileSync(join(out, "ic_launcher_round.png"), launcher);
+    writeFileSync(join(out, "ic_launcher_foreground.png"), foreground);
+  } else {
+    writeFileSync(join(out, "ic_launcher.png"), renderIconPng(d.launcher, false));
+    writeFileSync(join(out, "ic_launcher_round.png"), renderIconPng(d.launcher, false));
+    writeFileSync(join(out, "ic_launcher_foreground.png"), renderIconPng(d.foreground, true));
+  }
 }
-console.log("sync-android-icons: wrote original launcher icons for 5 mipmap densities");
+const sourceLabel = brandImg !== null ? "brand icon-512.png" : "procedural generator";
+console.log(`sync-android-icons: wrote launcher icons for 5 mipmap densities (${sourceLabel})`);

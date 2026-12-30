@@ -127,9 +127,9 @@ gradients, blur, cluttered icons
 
 ## Placement Checklist
 
-| Asset | Dimensions | Destination |
-| --- | --- | --- |
-| App icon | `1024×1024` (1:1) | Run `make ingest-brand-icon SRC=<file>` |
-| Hero banner | `1600×900` (16:9) | `docs/images/hero-banner.png` (link from `README.md`) |
-| Social preview | `1280×640` (2:1) | GitHub Repo Settings → Social preview |
-| Feature strip | `1600×900` (16:9) | `docs/images/feature-strip.png` (link from `README.md`) |
+| Asset | Dimensions | Destination | Status |
+| --- | --- | --- | --- |
+| App icon | `1024×1024` (1:1) | `public/icons/*.png` + Android mipmaps via `make ingest-brand-icon` | Installed |
+| Hero banner | `1600×900` (16:9) | `docs/images/hero-banner.jpeg` (linked from `README.md`) | Installed |
+| Social preview | `1280×640` (2:1) | `docs/images/social-preview.jpeg` (upload in GitHub Settings → Social preview) | Copied |
+| Feature strip | `1600×900` (16:9) | `docs/images/feature-strip.jpeg` (linked from `README.md`) | Installed |

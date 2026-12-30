@@ -1,5 +1,7 @@
 # Cuyo — web
 
+![Cuyo Web — clean flat-vector falling-blob puzzle banner](docs/images/hero-banner.jpeg)
+
 <!--
   Two of these badges read the repository, and the other six do not. Both of these
   work because the repository is public.
@@ -35,6 +37,8 @@ tablets.
 Cuyo 2.1.0 (2014) needs SDL 1.2 and a 2014-era autotools toolchain, so it no
 longer runs on current systems. This port reproduces the original rules and
 levels with a modern, mobile-first interface.
+
+![Square, hexagonal, and tessellation gameplay modes](docs/images/feature-strip.jpeg)
 
 **Licence:** AGPL-3.0-or-later. Cuyo is GPL-2.0-or-later, so its mechanics and
 its `.ld` level files can be combined into an AGPL work — but only because of the
