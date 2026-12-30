@@ -173,6 +173,30 @@ export function borderBand(f: BoardFrame, borderCell: number): Rect {
     : { x: 0, y: 0, w: boardWidth(f.size), h: travelled };
 }
 
+/**
+ * Rectangle for chase-border decorative artwork, positioned relative to the
+ * border line by `topOverlapPx` (task 7.5). `topStopPx` bounds the active
+ * border travel in board pixels (`gric`-scaled).
+ */
+export function borderArtworkBand(
+  f: BoardFrame,
+  borderCell: number,
+  topOverlapPx = 0,
+  topStopPx = 0,
+): Rect {
+  const height = boardHeight(f.size);
+  const width = boardWidth(f.size);
+  const maxTravel = Math.max(0, height - (topStopPx * f.size) / 32);
+  const travelled = Math.max(0, Math.min(maxTravel, borderCell * f.size));
+  const overlap = (topOverlapPx * f.size) / 32;
+  const trimH = Math.max(0, Math.max(4, overlap));
+  if (f.mirror) {
+    const edgeY = height - travelled;
+    return { x: 0, y: edgeY - Math.max(0, overlap), w: width, h: trimH };
+  }
+  return { x: 0, y: travelled - trimH + overlap, w: width, h: trimH };
+}
+
 /** The four orthogonal contacts a cell has. */
 export interface Contacts {
   readonly up: boolean;

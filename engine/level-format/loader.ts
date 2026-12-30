@@ -422,6 +422,8 @@ export class LevelLoader {
       chainGrass: settings.chainGrass,
       topTime: settings.topTime,
       hetzrandStop: settings.topStop,
+      topPic: settings.topPic,
+      topOverlap: settings.topOverlap ?? 0,
       randomGreys: settings.randomGreys,
       noGreyProb: settings.noGreyProb,
       randomFallPos: settings.randomFallPos,

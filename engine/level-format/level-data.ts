@@ -185,6 +185,10 @@ export interface LevelDef {
    * level has been won.
    */
   readonly hetzrandStop: number;
+  /** Optional `toppic` logical art key for chase border artwork. */
+  readonly topPic?: string;
+  /** Optional `topoverlap` in pixels describing border artwork overhang. */
+  readonly topOverlap?: number;
   /** Expected steps between random grey blobs, or -1 for none. */
   readonly randomGreys: number;
   /** Probability weight that no grey blob appears at all. */
