@@ -10,6 +10,19 @@ something a player can tell.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-30
+
+### Changed
+
+- **First stable release (`1.0.0`):** all 173/173 OpenSpec tasks across 15 groups
+  are complete and archived into `openspec/specs/` (`cual-runtime`, `game-core`,
+  `level-catalog`, `level-format`, `mobile-experience`, `presentation`). Cuyo Web
+  ships all 79 levels, pure-TypeScript Cual scripting, original flat-vector geometric
+  artwork across every track, procedural Web Audio SFX, responsive mobile & desktop
+  controls, installable offline PWA, Capacitor 7 Android APK (`me.kruk.cuyo`), and
+  production-ready Docker/Nginx/OpenObserve deployment.
+- **Release CI hygiene:** upgraded `actions/setup-java` from `v4` to `v5`.
+
 ## [0.7.0] - 2026-12-30
 
 ### Added
@@ -278,7 +291,8 @@ The first version that plays the real game.
 - No menus, pause, settings, audio, progress saving or offline play.
 - Levels with a Cual block (`rollenspiel.ld` and others) ignore it.
 
-[Unreleased]: https://github.com/sebastiankruk/cuyo-web/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/sebastiankruk/cuyo-web/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.7.0...v1.0.0
 [0.7.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.4.0...v0.5.0
