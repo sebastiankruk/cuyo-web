@@ -9,7 +9,9 @@ import { expect, test } from "@playwright/test";
 const PROGRESS_KEY = "cuyo.progress.v1";
 
 test.describe("cuyo-web end-to-end", () => {
-  test("boots catalogue cleanly with AGPL-3.0 notice and source link", async ({ page }) => {
+  test("boots main menu cleanly with AGPL-3.0 notice, source link, and settings", async ({
+    page,
+  }) => {
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
     page.on("console", (msg) => {
@@ -18,7 +20,9 @@ test.describe("cuyo-web end-to-end", () => {
 
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Cuyo" })).toBeVisible();
-    await expect(page.locator(".levelCard").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Play Noseballs" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Level Select" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Settings" })).toBeVisible();
 
     const licence = page.locator(".shell__licence");
     await expect(licence).toBeVisible();
@@ -27,11 +31,15 @@ test.describe("cuyo-web end-to-end", () => {
       "href",
       "https://github.com/sebastiankruk/cuyo-web",
     );
+
+    await page.getByRole("button", { name: "Level Select" }).click();
+    await expect(page.locator(".levelCard").first()).toBeVisible();
     expect(errors).toEqual([]);
   });
 
   test("enforces progress gate on locked Standard levels", async ({ page }) => {
     await page.goto("/");
+    await page.getByRole("button", { name: "Level Select" }).click();
     const standard = page.locator("section.track").first();
     await expect(standard.getByRole("button", { name: "Play Noseballs" })).toBeVisible();
 
@@ -44,7 +52,7 @@ test.describe("cuyo-web end-to-end", () => {
     await expect(farmingCard.locator(".levelCard__why")).toContainText("Finish Noseballs");
   });
 
-  test("launches an unlocked level, renders non-blank canvas, opens rules, handles controls", async ({
+  test("launches level through intro, pauses to settings, resumes, handles controls", async ({
     page,
     isMobile,
   }) => {
@@ -52,8 +60,13 @@ test.describe("cuyo-web end-to-end", () => {
     page.on("pageerror", (err) => errors.push(err.message));
 
     await page.goto("/");
+    await page.getByRole("button", { name: "Level Select" }).click();
     const standard = page.locator("section.track").first();
     await standard.getByRole("button", { name: "Play Noseballs" }).click();
+
+    // Level introduction appears on first visit.
+    await expect(page.locator(".shell--intro")).toBeVisible();
+    await page.getByRole("button", { name: "Start" }).click();
 
     const canvas = page.locator("canvas.play__canvas");
     await expect(canvas).toBeVisible();
@@ -89,6 +102,16 @@ test.describe("cuyo-web end-to-end", () => {
     await dialog.getByRole("button", { name: "Got it" }).click();
     await expect(dialog).toBeHidden();
 
+    // Pause -> Settings -> Back -> Resume keeps the board intact.
+    await page.getByRole("button", { name: "Pause" }).click();
+    await expect(page.locator(".play__overlay--pause")).toBeVisible();
+    await page.getByRole("button", { name: "Settings" }).click();
+    await expect(page.locator(".shell--settings")).toBeVisible();
+    await page.getByRole("button", { name: "‹ Back" }).click();
+    await expect(page.locator(".play__overlay--pause")).toBeVisible();
+    await page.locator(".play__overlay--pause").getByRole("button", { name: "Resume" }).click();
+    await expect(page.locator(".play__overlay--pause")).toBeHidden();
+
     // Send platform-appropriate controls without crashing.
     if (isMobile) {
       await page.getByRole("button", { name: "Move left" }).click();
@@ -101,7 +124,7 @@ test.describe("cuyo-web end-to-end", () => {
     }
 
     await page.getByRole("button", { name: "‹ Levels" }).click();
-    await expect(page.getByRole("heading", { name: "Cuyo" })).toBeVisible();
+    await expect(page.locator(".levelCard").first()).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -119,6 +142,7 @@ test.describe("cuyo-web end-to-end", () => {
     }, PROGRESS_KEY);
 
     await page.reload();
+    await page.getByRole("button", { name: "Level Select" }).click();
     const standard = page.locator("section.track").first();
     await expect(standard.getByRole("img", { name: "Noseballs won" })).toBeVisible();
     await expect(standard.getByText("420")).toBeVisible();

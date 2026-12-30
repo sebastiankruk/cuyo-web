@@ -103,6 +103,72 @@ button::-moz-focusring {
     max(1.25rem, env(safe-area-inset-bottom));
 }
 
+.playHost,
+.appRoot {
+  height: 100%;
+}
+
+.playHost[hidden] {
+  display: none;
+}
+
+.shell__back {
+  margin-bottom: 0.75rem;
+}
+
+.menu__actions,
+.intro__actions {
+  display: grid;
+  gap: 0.65rem;
+  max-width: 18rem;
+  margin-bottom: 1.5rem;
+}
+
+.intro__eyebrow {
+  margin: 0 0 0.25rem;
+  color: var(--accent);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.settings__list {
+  display: grid;
+  gap: 0.65rem;
+  margin-bottom: 1.25rem;
+}
+
+.settings__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.settings__row input[type="checkbox"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--accent);
+}
+
+.settings__row input[type="range"] {
+  width: 9rem;
+  accent-color: var(--accent);
+}
+
+.play__overlayActions--stack {
+  flex-direction: column;
+  min-width: 10rem;
+}
+
+.play__overlaySuffix {
+  margin-top: 0.5rem;
+}
+
 .shell__header h1 {
   margin: 0 0 0.25rem;
   font-size: 1.9rem;

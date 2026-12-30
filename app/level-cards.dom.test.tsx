@@ -94,7 +94,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Mount the app and hand back its host, with the catalogue rendered. */
+/** Mount the app, enter Level Select, and hand back its host with the catalogue rendered. */
 async function mount(): Promise<HTMLElement> {
   const host = document.createElement("div");
   document.body.append(host);
@@ -102,11 +102,19 @@ async function mount(): Promise<HTMLElement> {
   await act(async () => {
     root.render(<App />);
   });
-  // The progress read is in an effect, so it lands in the same act as the mount and the
-  // cards re-render against it. Without this extra act the first assertions would see the
-  // empty-progress catalogue and every "unlocked" card would look locked.
+  // The progress read is in an effect, so it lands in the same act as the mount.
   await act(async () => {
     await Promise.resolve();
+  });
+  // Navigate from the Main Menu landing screen to Level Select (Catalogue).
+  const levelSelect = [...host.querySelectorAll("button")].find(
+    (b) => b.textContent?.trim() === "Level Select",
+  );
+  if (levelSelect === undefined) {
+    throw new Error("Main Menu did not render Level Select button");
+  }
+  await act(async () => {
+    levelSelect.click();
   });
   return host;
 }
@@ -176,7 +184,18 @@ describe("a locked card cannot be started", () => {
     const host = await mount();
     const before = fetched.length;
     // Press the first level's card, which *is* unlocked, to prove the path works.
-    hitTarget(card(host, "Nasenkugeln"))?.click();
+    await act(async () => {
+      hitTarget(card(host, "Nasenkugeln"))?.click();
+    });
+    // First visit shows the level introduction screen; confirm Start to fetch.
+    const startBtn = [...host.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === "Start",
+    );
+    if (startBtn !== undefined) {
+      await act(async () => {
+        startBtn.click();
+      });
+    }
     await act(async () => {
       await Promise.resolve();
     });

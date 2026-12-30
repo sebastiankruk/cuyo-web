@@ -630,9 +630,9 @@ long enough that scrolling to the bottom is the only way to see what exists.
 
 ## 9. Application Shell
 
-- [ ] 9.1 Implement the screen router (main menu, settings, level select, introduction, game, pause, results) with back navigation that preserves game state, and verify navigating away from and back to a paused level
-- [ ] 9.2 Implement the external store bridging the simulation loop to React, and verify the HUD updates while the simulation runs without React re-rendering per step
-- [ ] 9.3 Implement the main menu entry points, and verify play, level select, settings and restart are reachable
+- [x] 9.1 Implement the screen router (main menu, settings, level select, introduction, game, pause, results) with back navigation that preserves game state, and verify navigating away from and back to a paused level
+- [x] 9.2 Implement the external store bridging the simulation loop to React, and verify the HUD updates while the simulation runs without React re-rendering per step
+- [x] 9.3 Implement the main menu entry points, and verify play, level select, settings and restart are reachable
 - [x] 9.4 Implement the level select screen with name, locked state, completion and best score, and verify a locked level cannot be started
 
   The rules were already implemented and tested by 6.5; nothing rendered them. What 9.4
@@ -685,9 +685,9 @@ long enough that scrolling to the bottom is the only way to see what exists.
   since choosing one changes what `Play` *would* load and is the only useful thing a
   player reading a locked card can do — the gate is unaffected either way, as that control
   calls `onChoose` and never `onPick`.
-- [ ] 9.5 Implement the pause menu offering resume, restart and abandon, and verify resuming continues the same board
-- [ ] 9.6 Implement the settings screen for audio, reduced motion, portrait lock and left-handed layout, and verify each takes effect
-- [ ] 9.7 Add a development overlay showing step count, frame time and blob count, and verify it can be toggled
+- [x] 9.5 Implement the pause menu offering resume, restart and abandon, and verify resuming continues the same board
+- [x] 9.6 Implement the settings screen for audio, reduced motion, portrait lock and left-handed layout, and verify each takes effect
+- [x] 9.7 Add a development overlay showing step count, frame time and blob count, and verify it can be toggled
 - [x] 9.8 Replace the rules `<details>` dropdown with a centred modal dialog that pauses the game while open, dismissible by backdrop click, Escape and a close button, focus-trapped and restored on close, and rendered in a smaller face distinct from the HUD's
 
   Done as `app/RulesDialog.tsx` on a `<dialog>` with `showModal()`, which supplies the

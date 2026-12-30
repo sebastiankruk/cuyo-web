@@ -74,6 +74,7 @@ export function RulesDialog({
     (e: React.KeyboardEvent<HTMLDialogElement>): void => {
       if (isCloseKey(e.key)) {
         e.preventDefault();
+        e.stopPropagation();
         onClose();
         return;
       }
