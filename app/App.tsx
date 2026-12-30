@@ -3,7 +3,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later.
 // See LICENSING.md for the notices this project owes, and ATTRIBUTION.md for what it is
 // a port of.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PlayScreen } from "./PlayScreen.tsx";
 import { catalogue, loadLevel } from "./levels.ts";
 import {
@@ -13,8 +13,27 @@ import {
 import { tileSvg } from "../render/tile.ts";
 import { cardState, canStart, cardsInTrack, trackCounts } from "./level-cards.ts";
 import type { LevelCardState } from "./level-cards.ts";
-import { completeAndStore, emptyState, readState } from "./progress-storage.ts";
+import {
+  completeAndStore,
+  emptyState,
+  markIntroductionSeen,
+  readState,
+} from "./progress-storage.ts";
 import type { StoredState } from "./progress-storage.ts";
+import {
+  DEFAULT_SETTINGS,
+  readSettings,
+  writeSettings,
+} from "./settings-storage.ts";
+import type { Settings } from "./settings-storage.ts";
+import {
+  currentScreen,
+  initialRouter,
+  popScreen,
+  pushScreen,
+  resetRouter,
+} from "./router.ts";
+import type { RouterState } from "./router.ts";
 import type { Progress } from "../engine/progress/progress.ts";
 import type { LevelDef } from "../engine/level-format/level-data.ts";
 import type {
@@ -28,210 +47,530 @@ interface Chosen {
   readonly difficulty: Difficulty;
 }
 
-/** What the catalogue is doing right now. */
-type State =
-  | { readonly kind: "catalogue" }
-  | { readonly kind: "loading"; readonly chosen: Chosen }
-  | {
-      readonly kind: "playing";
-      readonly level: LevelDef;
-      readonly chosen: Chosen;
-    }
-  | {
-      readonly kind: "failed";
-      readonly chosen: Chosen;
-      readonly message: string;
-    }
-  | {
-      /**
-       * A level that was not allowed to start.
-       *
-       * A state rather than a silent return, because the requirement is that a locked
-       * level cannot be started *and the player can find out why*. Refusing to load is
-       * only half of it: a tap that does nothing is indistinguishable from a broken app,
-       * and the card's own message is below the fold on a phone.
-       */
-      readonly kind: "blocked";
-      readonly entry: LevelIndexEntry;
-      readonly reason: string;
-    };
+interface ActiveGame {
+  readonly level: LevelDef;
+  readonly chosen: Chosen;
+  readonly runKey: number;
+}
+
+type LoadError = {
+  readonly chosen: Chosen;
+  readonly message: string;
+};
+
+type BlockedInfo = {
+  readonly entry: LevelIndexEntry;
+  readonly reason: string;
+};
+
+/**
+ * Find the next unlocked playable level in the Standard track (or first
+ * unlocked across the index) for the Main Menu's Play/Continue button.
+ */
+function nextPlayableEntry(progress: Progress): LevelIndexEntry | null {
+  const index = catalogue();
+  const mainCards = cardsInTrack(progress, index, "main", () => "normal");
+  const uncompleted = mainCards.find((c) => canStart(c) && !c.completed);
+  if (uncompleted !== undefined) return uncompleted.entry;
+  const firstOpen = mainCards.find((c) => canStart(c));
+  if (firstOpen !== undefined) return firstOpen.entry;
+  return index.levels.find((e) => e.supported) ?? null;
+}
 
 /**
  * Application shell.
  *
- * React owns screens and the HUD; the simulation runs on its own loop inside
- * `PlayScreen`. The catalogue now lists all 79 upstream levels, read from the index the
- * build generates, and a level's `.ld` file is fetched when it is chosen.
- *
- * The two hand-written fixtures are gone. They existed to exercise the board while the
- * parser was being written, and they are now a worse version of the real thing: they
- * describe two levels by hand where the loader can produce all of them from the same
- * data the game ships.
+ * React owns screens, the router stack, and the HUD; the simulation runs on
+ * its own loop inside `PlayScreen`, bridged via `GameStore`. Keeping
+ * `activeGame` mounted while the router shows Pause or Settings preserves the
+ * exact live board (tasks 9.1, 9.5).
  */
 export function App() {
-  const [state, setState] = useState<State>({ kind: "catalogue" });
+  const [router, setRouter] = useState<RouterState>(() => initialRouter("menu"));
   const [seed] = useState(() => (Date.now() & 0xffff) | 1);
-  /**
-   * What the player has finished, read once per launch.
-   *
-   * Held in React state rather than re-read on every render so that a win is a state
-   * transition like any other, and the catalogue re-renders against a value that cannot
-   * change underneath it mid-paint. `readState` is total — a corrupt store yields empty
-   * progress rather than throwing — so this cannot take the catalogue down with it.
-   */
   const [stored, setStored] = useState<StoredState>(emptyState);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [pendingIntro, setPendingIntro] = useState<Chosen | null>(null);
+  const [loading, setLoading] = useState<Chosen | null>(null);
+  const [loadError, setLoadError] = useState<LoadError | null>(null);
+  const [blocked, setBlocked] = useState<BlockedInfo | null>(null);
+  const [activeGame, setActiveGame] = useState<ActiveGame | null>(null);
+  const runCounter = useRef(1);
 
-  // Read after the first paint rather than during it, because `readState` touches
-  // `localStorage`, which does not exist during a server render and is a synchronous
-  // main-thread read either way. The catalogue's first paint is therefore "nothing won",
-  // which is the truth for a returning player for exactly one frame.
+  const screen = currentScreen(router);
+
   useEffect(() => {
     setStored(readState());
+    setSettings(readSettings());
+  }, []);
+
+  const updateSettings = useCallback((patch: Partial<Settings>) => {
+    setSettings((prev) => {
+      const next: Settings = { ...prev, ...patch };
+      writeSettings(next);
+      return next;
+    });
+  }, []);
+
+  const fetchAndPlay = useCallback((chosen: Chosen) => {
+    setBlocked(null);
+    setLoadError(null);
+    setPendingIntro(null);
+    setLoading(chosen);
+    loadLevel(chosen.entry.id, chosen.difficulty).then(
+      (loaded) => {
+        setLoading(null);
+        const runKey = runCounter.current;
+        runCounter.current += 1;
+        setActiveGame({ level: loaded.level, chosen, runKey });
+        setRouter((r) => {
+          const base = currentScreen(r) === "intro" ? popScreen(r) : r;
+          return pushScreen(base, "playing");
+        });
+      },
+      (error: unknown) => {
+        setLoading(null);
+        setLoadError({ chosen, message: (error as Error).message });
+      },
+    );
   }, []);
 
   const start = useCallback(
     (entry: LevelIndexEntry, difficulty: Difficulty) => {
-      /*
-       * The gate, checked here and not only in the card — task 9.4's actual requirement.
-       *
-       * A card that renders no button is a claim about the card; this is the claim about
-       * the game. 9.4 asks that a locked level cannot be *started*, and the way that
-       * silently fails is a level reached some other way — a stale card from before a
-       * completion, a keyboard activation of a focusable node, a future deep link — with
-       * the loader never having been asked. Both ends read `canStart` on one card state,
-       * so the two cannot disagree.
-       */
       const card = cardState(stored.progress, catalogue(), entry, difficulty);
       if (!canStart(card)) {
-        setState({ kind: "blocked", entry, reason: card.blockDetail });
+        setBlocked({ entry, reason: card.blockDetail });
         return;
       }
       const chosen: Chosen = { entry, difficulty };
-      setState({ kind: "loading", chosen });
-      loadLevel(entry.id, difficulty).then(
-        (loaded) => {
-          setState({ kind: "playing", level: loaded.level, chosen });
-        },
-        (error: unknown) => {
-          setState({
-            kind: "failed",
-            chosen,
-            message: (error as Error).message,
-          });
-        },
-      );
+      if (!stored.seen.has(entry.id)) {
+        setBlocked(null);
+        setLoadError(null);
+        setPendingIntro(chosen);
+        setRouter((r) => pushScreen(r, "intro"));
+        return;
+      }
+      fetchAndPlay(chosen);
     },
-    [stored.progress],
+    [stored.progress, stored.seen, fetchAndPlay],
   );
 
-  /**
-   * A win, recorded and shown.
-   *
-   * `completeAndStore` both computes the new record and writes it, so the state set here
-   * is the one on the device rather than a copy of it. The catalogue reads this value, so
-   * finishing a level ticks its card without a reload.
-   */
+  const confirmIntro = useCallback(() => {
+    if (pendingIntro === null) return;
+    setStored(markIntroductionSeen(pendingIntro.entry.id));
+    fetchAndPlay(pendingIntro);
+  }, [pendingIntro, fetchAndPlay]);
+
   const onWin = useCallback((id: string, difficulty: Difficulty, score: number) => {
     setStored(completeAndStore(id, difficulty, score));
   }, []);
 
-  const exit = useCallback(() => setState({ kind: "catalogue" }), []);
+  const pauseGame = useCallback(() => {
+    setRouter((r) => pushScreen(r, "paused"));
+  }, []);
 
-  // Escape leaves a level from anywhere, including the loading screen, so a failed or
-  // slow fetch is never a dead end.
+  const resumeGame = useCallback(() => {
+    setRouter((r) => (currentScreen(r) === "paused" ? popScreen(r) : r));
+  }, []);
+
+  const abandonGame = useCallback(() => {
+    setActiveGame(null);
+    setBlocked(null);
+    setLoadError(null);
+    setPendingIntro(null);
+    setLoading(null);
+    setRouter((r) => (r.stack.includes("catalogue") ? resetRouter("catalogue") : resetRouter("menu")));
+  }, []);
+
+  const leaveToCatalogue = useCallback(() => {
+    setActiveGame(null);
+    setBlocked(null);
+    setLoadError(null);
+    setPendingIntro(null);
+    setLoading(null);
+    setRouter(pushScreen(initialRouter("menu"), "catalogue"));
+  }, []);
+
+  const openSettings = useCallback(() => {
+    setRouter((r) => pushScreen(r, "settings"));
+  }, []);
+
+  const goBack = useCallback(() => {
+    setBlocked(null);
+    setLoadError(null);
+    setLoading(null);
+    setPendingIntro(null);
+    setRouter((r) => popScreen(r));
+  }, []);
+
+  // Escape backs out of non-playing shell screens (loading, failed, blocked,
+  // settings, intro). PlayScreen handles Escape itself while active.
   useEffect(() => {
-    if (state.kind === "catalogue") return;
+    if (screen === "playing" || screen === "paused" || screen === "menu") return;
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") exit();
+      if (e.key === "Escape") goBack();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [state.kind, exit]);
+  }, [screen, goBack]);
 
-  if (state.kind === "playing") {
-    return (
-      <PlayScreen
-        level={state.level}
-        seed={seed}
-        onExit={exit}
-        onWin={(score) => onWin(state.chosen.entry.id, state.chosen.difficulty, score)}
-        onRestart={() => start(state.chosen.entry, state.chosen.difficulty)}
-      />
-    );
-  }
+  const nextEntry =
+    screen === "menu" ? nextPlayableEntry(stored.progress) : null;
+  const showPlay =
+    activeGame !== null && (screen === "playing" || screen === "paused");
 
-  if (state.kind === "blocked") {
-    // The same shell the loading screen uses, because it is the same situation: a level
-    // that was asked for and did not happen. Escape already leaves it, so this is never a
-    // dead end.
-    return (
-      <main className="shell">
-        <header className="shell__header">
-          <h1>{state.entry.name}</h1>
-          <p>{state.reason}</p>
-        </header>
-        <button type="button" className="btn" onClick={exit}>
-          ‹ Levels
+  return (
+    <div
+      className="appRoot"
+      data-reduced-motion={settings.reducedMotion ? "true" : "false"}
+      data-handedness={settings.leftHanded ? "left" : "right"}
+    >
+      {activeGame !== null && (
+        <div className="playHost" hidden={!showPlay}>
+          <PlayScreen
+            key={activeGame.runKey}
+            level={activeGame.level}
+            seed={seed}
+            paused={screen === "paused"}
+            onPause={pauseGame}
+            onResume={resumeGame}
+            onOpenSettings={openSettings}
+            onAbandon={abandonGame}
+            onExit={leaveToCatalogue}
+            onWin={(score) =>
+              onWin(
+                activeGame.chosen.entry.id,
+                activeGame.chosen.difficulty,
+                score,
+              )
+            }
+            onRestart={() => fetchAndPlay(activeGame.chosen)}
+            reducedMotion={settings.reducedMotion}
+            leftHanded={settings.leftHanded}
+            showDevOverlay={settings.devOverlay}
+          />
+        </div>
+      )}
+
+      {!showPlay && blocked !== null && (
+        <main className="shell">
+          <header className="shell__header">
+            <h1>{blocked.entry.name}</h1>
+            <p>{blocked.reason}</p>
+          </header>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setBlocked(null)}
+          >
+            ‹ Levels
+          </button>
+        </main>
+      )}
+
+      {!showPlay && blocked === null && (loading !== null || loadError !== null) && (
+        <main className="shell">
+          <header className="shell__header">
+            <h1>{(loading ?? loadError?.chosen)?.entry.name}</h1>
+            <p>
+              {loading !== null
+                ? "Loading the level file…"
+                : loadError?.message}
+            </p>
+          </header>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setLoading(null);
+              setLoadError(null);
+            }}
+          >
+            ‹ Levels
+          </button>
+        </main>
+      )}
+
+      {!showPlay &&
+        blocked === null &&
+        loading === null &&
+        loadError === null &&
+        screen === "menu" && (
+          <MainMenu
+            hasPausedGame={activeGame !== null}
+            nextLevelName={nextEntry?.name ?? null}
+            onPlay={() => {
+              if (nextEntry !== null) start(nextEntry, "normal");
+            }}
+            onResume={() => setRouter((r) => pushScreen(r, "playing"))}
+            onRestart={() => {
+              if (activeGame !== null) fetchAndPlay(activeGame.chosen);
+            }}
+            onLevelSelect={() => setRouter((r) => pushScreen(r, "catalogue"))}
+            onSettings={openSettings}
+          />
+        )}
+
+      {!showPlay &&
+        blocked === null &&
+        loading === null &&
+        loadError === null &&
+        screen === "intro" &&
+        pendingIntro !== null && (
+          <LevelIntro
+            entry={pendingIntro.entry}
+            difficulty={pendingIntro.difficulty}
+            onStart={confirmIntro}
+            onSkip={confirmIntro}
+            onBack={goBack}
+          />
+        )}
+
+      {!showPlay &&
+        blocked === null &&
+        loading === null &&
+        loadError === null &&
+        screen === "settings" && (
+          <SettingsScreen
+            settings={settings}
+            onChange={updateSettings}
+            onBack={goBack}
+          />
+        )}
+
+      {!showPlay &&
+        blocked === null &&
+        loading === null &&
+        loadError === null &&
+        screen === "catalogue" && (
+          <Catalogue
+            progress={stored.progress}
+            onPick={start}
+            onBack={() => setRouter(resetRouter("menu"))}
+          />
+        )}
+    </div>
+  );
+}
+
+/** Landing menu screen (task 9.3). */
+function MainMenu({
+  hasPausedGame,
+  nextLevelName,
+  onPlay,
+  onResume,
+  onRestart,
+  onLevelSelect,
+  onSettings,
+}: {
+  readonly hasPausedGame: boolean;
+  readonly nextLevelName: string | null;
+  readonly onPlay: () => void;
+  readonly onResume: () => void;
+  readonly onRestart: () => void;
+  readonly onLevelSelect: () => void;
+  readonly onSettings: () => void;
+}) {
+  return (
+    <main className="shell shell--menu">
+      <header className="shell__header">
+        <h1>Cuyo</h1>
+        <p>A browser reimplementation of the abstract falling-blob puzzle game.</p>
+      </header>
+      <nav className="menu__actions" aria-label="Main menu">
+        {hasPausedGame && (
+          <>
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={onResume}
+            >
+              Resume
+            </button>
+            <button type="button" className="btn" onClick={onRestart}>
+              Restart
+            </button>
+          </>
+        )}
+        {!hasPausedGame && nextLevelName !== null && (
+          <button type="button" className="btn btn--primary" onClick={onPlay}>
+            Play {nextLevelName}
+          </button>
+        )}
+        <button type="button" className="btn" onClick={onLevelSelect}>
+          Level Select
         </button>
-      </main>
-    );
-  }
-
-  if (state.kind === "loading" || state.kind === "failed") {
-    return (
-      <main className="shell">
-        <header className="shell__header">
-          <h1>{state.chosen.entry.name}</h1>
-          <p>
-            {state.kind === "loading"
-              ? "Loading the level file…"
-              : state.message}
-          </p>
-        </header>
-        <button type="button" className="btn" onClick={exit}>
-          ‹ Levels
+        <button type="button" className="btn" onClick={onSettings}>
+          Settings
         </button>
-      </main>
-    );
-  }
+      </nav>
+      <LicenceFooter />
+    </main>
+  );
+}
 
-  return <Catalogue progress={stored.progress} onPick={start} />;
+/** Pre-level introduction card shown until dismissed (task 6.6). */
+function LevelIntro({
+  entry,
+  difficulty,
+  onStart,
+  onSkip,
+  onBack,
+}: {
+  readonly entry: LevelIndexEntry;
+  readonly difficulty: Difficulty;
+  readonly onStart: () => void;
+  readonly onSkip: () => void;
+  readonly onBack: () => void;
+}) {
+  return (
+    <main className="shell shell--intro">
+      <header className="shell__header">
+        <p className="intro__eyebrow">
+          {describeDifficulty(difficulty).name} difficulty
+        </p>
+        <h1>{entry.name}</h1>
+        {entry.author !== "" && <p className="levelCard__author">{entry.author}</p>}
+        <p>{entry.description || "Clear all goal blobs to finish the level."}</p>
+      </header>
+      <div className="intro__actions">
+        <button type="button" className="btn btn--primary" onClick={onStart}>
+          Start
+        </button>
+        <button type="button" className="btn" onClick={onSkip}>
+          Skip
+        </button>
+        <button type="button" className="btn" onClick={onBack}>
+          ‹ Back
+        </button>
+      </div>
+    </main>
+  );
+}
+
+/** Player preferences screen (tasks 9.6, 9.7). */
+function SettingsScreen({
+  settings,
+  onChange,
+  onBack,
+}: {
+  readonly settings: Settings;
+  readonly onChange: (patch: Partial<Settings>) => void;
+  readonly onBack: () => void;
+}) {
+  return (
+    <main className="shell shell--settings">
+      <header className="shell__header">
+        <h1>Settings</h1>
+        <p>Preferences are saved locally on this device.</p>
+      </header>
+      <div className="settings__list">
+        <label className="settings__row">
+          <span>Mute audio</span>
+          <input
+            type="checkbox"
+            checked={settings.muted}
+            onChange={(e) => onChange({ muted: e.target.checked })}
+          />
+        </label>
+        <label className="settings__row">
+          <span>Volume ({Math.round(settings.volume * 100)}%)</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={Math.round(settings.volume * 100)}
+            onChange={(e) => onChange({ volume: Number(e.target.value) / 100 })}
+          />
+        </label>
+        <label className="settings__row">
+          <span>Reduced motion</span>
+          <input
+            type="checkbox"
+            checked={settings.reducedMotion}
+            onChange={(e) => onChange({ reducedMotion: e.target.checked })}
+          />
+        </label>
+        <label className="settings__row">
+          <span>Portrait lock</span>
+          <input
+            type="checkbox"
+            checked={settings.portraitLock}
+            onChange={(e) => onChange({ portraitLock: e.target.checked })}
+          />
+        </label>
+        <label className="settings__row">
+          <span>Left-handed layout</span>
+          <input
+            type="checkbox"
+            checked={settings.leftHanded}
+            onChange={(e) => onChange({ leftHanded: e.target.checked })}
+          />
+        </label>
+        <label className="settings__row">
+          <span>Developer overlay</span>
+          <input
+            type="checkbox"
+            checked={settings.devOverlay}
+            onChange={(e) => onChange({ devOverlay: e.target.checked })}
+          />
+        </label>
+      </div>
+      <div className="settings__actions">
+        <button type="button" className="btn btn--primary" onClick={onBack}>
+          ‹ Back
+        </button>
+      </div>
+    </main>
+  );
+}
+
+/** Shared AGPL-3.0 legal notice rendered on menu and catalogue. */
+function LicenceFooter() {
+  return (
+    <footer className="shell__footer">
+      <p>
+        Keys: ← → move · ↑ or X rotate · ↓ or Space fast fall · R restart ·
+        Esc pause/back. On a phone: drag to steer, tap to rotate, drag down to drop.
+      </p>
+      <p className="shell__licence">
+        Cuyo-web © 2026 Sebastian Ryszard Kruk ·{" "}
+        <a href="https://github.com/sebastiankruk/cuyo-web">source</a> · free
+        software under the{" "}
+        <a href="https://www.gnu.org/licenses/agpl-3.0.html">
+          GNU Affero General Public License v3 or later
+        </a>
+        , no warranty
+      </p>
+    </footer>
+  );
 }
 
 /** The level list, grouped by track. */
 function Catalogue({
   progress,
   onPick,
+  onBack,
 }: {
   readonly progress: Progress;
   readonly onPick: (entry: LevelIndexEntry, difficulty: Difficulty) => void;
+  readonly onBack: () => void;
 }) {
   const index = catalogue();
-  /*
-   * The difficulty chosen for each level.
-   *
-   * One map rather than a button per difficulty. Rendering "Easy" and "Play" side by
-   * side reads as two unrelated actions - and it did, which is the question asked about
-   * it. A difficulty is a *choice* about the level, so it belongs in a control that
-   * shows which one is current, and then there is one thing to press.
-   *
-   * Held here rather than per card so the choice survives scrolling the list, and so
-   * one level's choice does not reset when another re-renders.
-   */
   const [chosen, setChosen] = useState<ReadonlyMap<string, Difficulty>>(
     () => new Map(),
   );
   const pick = useCallback((id: string, difficulty: Difficulty) => {
     setChosen((prev) => new Map(prev).set(id, difficulty));
   }, []);
-  // The Standard track first, because it is what a new player wants, then whatever else
-  // the summary declares. `all` is the author's playing order across every level, which
-  // is a better default than alphabetical but a worse first impression than a track.
   const tracks = index.tracks.filter((t) => t !== "all");
 
   return (
     <main className="shell">
       <header className="shell__header">
+        <button type="button" className="chip shell__back" onClick={onBack}>
+          ‹ Menu
+        </button>
         <h1>Cuyo</h1>
         <p>
           A browser reimplementation of the abstract falling-blob puzzle game.{" "}
@@ -291,35 +630,7 @@ function Catalogue({
         );
       })}
 
-      <footer className="shell__footer">
-        <p>
-          Keys: ← → move · ↑ or X rotate · ↓ or Space fast fall · R restart ·
-          Esc back. On a phone: drag to steer, tap to rotate, drag down to drop.
-        </p>
-        {/*
-          The interface notice AGPL section 5(d) requires.
-
-          Not housekeeping: plain GPL-2 imposed no such requirement, so this is an
-          obligation the upgrade created. Section 0 defines "Appropriate Legal Notices" as
-          a prominently visible feature displaying a copyright notice, a statement that
-          there is no warranty, that the work may be conveyed under this licence, and
-          where to read it - so all four are here rather than only the first.
-
-          The repository link is section 13's half. This is a static site, so "let people
-          interact with it over a network" is simply true of it, and a modified version
-          hosted elsewhere has to offer its source the same way. Pointing at ours is the
-          version of that we can honour.
-        */}
-        <p className="shell__licence">
-          Cuyo-web © 2026 Sebastian Ryszard Kruk ·{" "}
-          <a href="https://github.com/sebastiankruk/cuyo-web">source</a> · free
-          software under the{" "}
-          <a href="https://www.gnu.org/licenses/agpl-3.0.html">
-            GNU Affero General Public License v3 or later
-          </a>
-          , no warranty
-        </p>
-      </footer>
+      <LicenceFooter />
     </main>
   );
 }

@@ -3,12 +3,18 @@
 // Licensed under the GNU Affero General Public License, version 3 or later.
 // See LICENSING.md for the notices this project owes, and ATTRIBUTION.md for what it is
 // a port of.
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { GameLoop } from "./game-loop.ts";
+import { GameStore } from "./game-store.ts";
 import { WinRecorder } from "./record-once.ts";
 import { RulesDialog } from "./RulesDialog.tsx";
 import { Simulation } from "../engine/game-core/simulation.ts";
-import type { Phase } from "../engine/game-core/simulation.ts";
 import type { LevelDef } from "../engine/level-format/level-data.ts";
 import { GRX, GRY } from "../engine/game-core/constants.ts";
 import { render } from "../render/board.ts";
@@ -57,9 +63,6 @@ function goalKindIndex(level: LevelDef, name: string | null): number {
   return level.kinds.findIndex((k) => k.name === name);
 }
 
-/** How often the HUD is allowed to re-render. */
-const HUD_INTERVAL_MS = 100;
-
 interface Props {
   level: LevelDef;
   seed: number;
@@ -90,32 +93,16 @@ interface Props {
    * and nothing else, and a screen that cannot record anything should still mount.
    */
   onWin?: (score: number) => void;
+  /** External pause state controlled by the shell router (task 9.5). */
+  paused?: boolean;
+  onPause?: () => void;
+  onResume?: () => void;
+  onOpenSettings?: () => void;
+  onAbandon?: () => void;
+  reducedMotion?: boolean;
+  leftHanded?: boolean;
+  showDevOverlay?: boolean;
 }
-
-interface Hud {
-  score: number;
-  scoreBeforeBonus: number;
-  timeBonusPoints: number;
-  greys: number;
-  goals: number;
-  phase: Phase;
-  frameMs: number;
-  steps: number;
-  /** Why the loop stopped stepping, or null while it is running. */
-  failure: string | null;
-}
-
-const INITIAL_HUD: Hud = {
-  score: 0,
-  scoreBeforeBonus: 0,
-  timeBonusPoints: 0,
-  greys: 0,
-  goals: 0,
-  phase: "falling",
-  frameMs: 0,
-  steps: 0,
-  failure: null,
-};
 
 const PREVIEW_CELL_PX = 20;
 
@@ -126,7 +113,21 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export function PlayScreen({ level, seed, onExit, onRestart, onWin }: Props) {
+export function PlayScreen({
+  level,
+  seed,
+  onExit,
+  onRestart,
+  onWin,
+  paused = false,
+  onPause,
+  onResume,
+  onOpenSettings,
+  onAbandon,
+  reducedMotion,
+  leftHanded = false,
+  showDevOverlay = true,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewRef = useRef<HTMLCanvasElement | null>(null);
   const messageRef = useRef<MessageWipeState>(NO_MESSAGE);
@@ -147,24 +148,33 @@ export function PlayScreen({ level, seed, onExit, onRestart, onWin }: Props) {
    */
   const sizeRef = useRef(32);
 
-  // Bumping runId rebuilds the simulation, which is how restart works.
+  // Bumping runId rebuilds the simulation + GameStore, which is how restart works.
   const [runId, setRunId] = useState(0);
-  const simRef = useRef<{ sim: Simulation; id: number } | null>(null);
+  const simRef = useRef<{ sim: Simulation; store: GameStore; id: number } | null>(
+    null,
+  );
   if (simRef.current === null || simRef.current.id !== runId) {
+    const nextSim = new Simulation(level, { seed: seed + runId });
+    const nextLoop = new GameLoop(nextSim);
     simRef.current = {
-      sim: new Simulation(level, { seed: seed + runId }),
+      sim: nextSim,
+      store: new GameStore(nextSim, nextLoop),
       id: runId,
     };
   }
   const sim = simRef.current.sim;
+  const store = simRef.current.store;
+  const hud = useSyncExternalStore(store.subscribe, store.getSnapshot);
 
-  const [hud, setHud] = useState<Hud>(INITIAL_HUD);
   // Whether the rules dialog is open, and therefore whether the game is running.
   //
   // Held here rather than inside the dialog because the loop is the thing that has to
   // stop, and the loop lives outside React. A dialog that paused the game by itself would
   // have to know about the loop, which is the coupling worth avoiding.
   const [rulesOpen, setRulesOpen] = useState(false);
+  const effectiveReducedMotion = reducedMotion ?? prefersReducedMotion();
+  const reducedMotionRef = useRef(effectiveReducedMotion);
+  reducedMotionRef.current = effectiveReducedMotion;
 
   const release = useCallback(() => {
     held.current.clear();
@@ -268,16 +278,15 @@ export function PlayScreen({ level, seed, onExit, onRestart, onWin }: Props) {
     if (parent !== null) observer.observe(parent);
     else observer.observe(canvas);
 
-    const loop = new GameLoop(sim);
+    const loop = store.loop;
     loopRef.current = loop;
     messageRef.current = NO_MESSAGE;
 
-    let lastHud = 0;
     let lastFrameAt = performance.now();
     const previewCtx = previewRef.current?.getContext("2d") ?? null;
     if (previewCtx !== null) renderNextPiece(previewCtx, sim, PREVIEW_CELL_PX);
 
-    loop.subscribe((s) => {
+    const unsubscribe = loop.subscribe((s) => {
       const now = performance.now();
       const deltaMs = Math.max(0, now - lastFrameAt);
       lastFrameAt = now;
@@ -288,47 +297,40 @@ export function PlayScreen({ level, seed, onExit, onRestart, onWin }: Props) {
       );
       render(ctx, s, size, {
         message: messageRef.current,
-        reducedMotion: prefersReducedMotion(),
+        reducedMotion: reducedMotionRef.current,
       });
       if (previewCtx !== null) renderNextPiece(previewCtx, s, PREVIEW_CELL_PX);
       // **The repeat is pumped here, so it obeys the loop.** A held arrow key moves the piece at
       // `DAS_RATE`, and it stops when the game is paused — an interval would have kept firing
       // behind the rules dialog.
       drainHeld();
-      if (now - lastHud >= HUD_INTERVAL_MS) {
-        lastHud = now;
-        setHud({
-          score: s.score,
-          scoreBeforeBonus: s.scoreBeforeBonus,
-          timeBonusPoints: s.timeBonusPoints,
-          greys: s.greyCount,
-          goals: s.goalCount,
-          phase: s.phase,
-          frameMs: loop.frameMs,
-          steps: loop.steps,
-          failure: loop.failure,
-        });
-      }
+      store.publish(now);
     });
 
+    store.publish(lastFrameAt, true);
     loop.start();
     return () => {
       observer.disconnect();
+      unsubscribe();
       loop.stop();
       held.current.clear();
       loopRef.current = null;
     };
-  }, [sim, drainHeld]);
+  }, [sim, store, drainHeld]);
 
-  // Pause the loop while the dialog is open.
+  // Pause the loop while the dialog or pause menu is open.
   //
   // On the loop rather than through React state: the loop is created in an effect and
   // lives outside React, and routing the pause through state would make closing the
   // dialog and resuming the game two separate updates that could disagree for a frame.
   // Assigning `paused` is idempotent and takes effect on the next tick.
   useEffect(() => {
-    if (loopRef.current !== null) loopRef.current.paused = rulesOpen;
-  }, [rulesOpen]);
+    if (loopRef.current !== null) {
+      loopRef.current.paused = rulesOpen;
+      if (paused) loopRef.current.paused = true;
+    }
+    store.publish(performance.now(), true);
+  }, [rulesOpen, paused, store]);
 
   /**
    * Record the win, once — task 9.4.
@@ -430,7 +432,9 @@ export function PlayScreen({ level, seed, onExit, onRestart, onWin }: Props) {
           else setRunId((n) => n + 1);
           break;
         case "Escape":
-          onExit();
+          if (paused && onResume !== undefined) onResume();
+          else if (!paused && onPause !== undefined) onPause();
+          else onExit();
           break;
         default:
           return;
@@ -441,17 +445,19 @@ export function PlayScreen({ level, seed, onExit, onRestart, onWin }: Props) {
     // without a `keyup`, so the machine would still believe the key is down and keep moving the
     // piece off the edge of the board.
     const onBlur = (): void => held.current.clear();
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("keyup", (e: KeyboardEvent) => {
+    const onKeyUp = (e: KeyboardEvent): void => {
       const action = actionForKey(e.key);
       if (action !== null) held.current.release(action);
-    });
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
     return () => {
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
     };
-  }, [sim, onExit, onRestart, applyAction]);
+  }, [sim, onExit, onRestart, onPause, onResume, paused, applyAction]);
 
   const finished = hud.phase === "won" || hud.phase === "lost";
   const goals = goalSummary(level, {
@@ -460,7 +466,11 @@ export function PlayScreen({ level, seed, onExit, onRestart, onWin }: Props) {
   });
 
   return (
-    <div className="play">
+    <div
+      className="play"
+      data-reduced-motion={effectiveReducedMotion ? "true" : "false"}
+      data-handedness={leftHanded ? "left" : "right"}
+    >
       <header className="play__hud">
         <button type="button" className="chip" onClick={onExit}>
           ‹ Levels
@@ -500,6 +510,15 @@ export function PlayScreen({ level, seed, onExit, onRestart, onWin }: Props) {
         >
           How to play
         </button>
+        {onPause !== undefined && (
+          <button
+            type="button"
+            className="chip"
+            onClick={paused && onResume !== undefined ? onResume : onPause}
+          >
+            {paused ? "Resume" : "Pause"}
+          </button>
+        )}
         <div className="play__badges">
           <span className="play__badge" title={goals.connection.detail}>
             {goals.connection.label}
@@ -561,6 +580,45 @@ export function PlayScreen({ level, seed, onExit, onRestart, onWin }: Props) {
           The board is twice as tall as it is wide, so portrait gives a much
           larger one.
         </p>
+        {paused && !finished && (
+          <div className="play__overlay play__overlay--pause" role="dialog" aria-label="Paused">
+            <h2>Paused</h2>
+            <p className="play__overlayLevel">{level.name}</p>
+            <div className="play__overlayActions play__overlayActions--stack">
+              {onResume !== undefined && (
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={onResume}
+                >
+                  Resume
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  if (onRestart !== undefined) onRestart();
+                  else setRunId((n) => n + 1);
+                }}
+              >
+                Restart
+              </button>
+              {onOpenSettings !== undefined && (
+                <button type="button" className="btn" onClick={onOpenSettings}>
+                  Settings
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn"
+                onClick={onAbandon ?? onExit}
+              >
+                Abandon
+              </button>
+            </div>
+          </div>
+        )}
         {finished && (
           <div className="play__overlay">
             <h2>{hud.phase === "won" ? "Level complete" : "Game over"}</h2>
@@ -637,34 +695,37 @@ export function PlayScreen({ level, seed, onExit, onRestart, onWin }: Props) {
         </button>
       </nav>
 
-      <footer className="play__dev">
-        {/*
-          The failure, **in the dev overlay rather than hidden**, because 24 of the 79 levels
-          throw as soon as their Cual code runs and the loop now stops stepping instead of
-          throwing once a frame forever. A frozen board with no explanation is the report I
-          cannot act on; this names the cause, in place, on the board that froze.
-        */}
-        {hud.failure !== null && (
-          <span className="play__dev-failure">
-            stopped: {hud.failure}
-          </span>
-        )}
-        <span>
-          {hud.phase} · step {hud.steps} · {hud.frameMs.toFixed(0)} ms/frame
-        </span>
-        <span>
-          {GRX}×{GRY} · seed {seed + runId} ·{" "}
+      {showDevOverlay && (
+        <footer className="play__dev">
           {/*
-            Which build this is, so a screenshot settles it. Twice now a report of "it
-            looks the same" has turned out to be indistinguishable between a stale page
-            and a fix that did not work, and the only way to tell them apart was to ask
-            whether the page had been reloaded. A `dirty` marker matters as much as the
-            hash: a dev server started before a commit keeps serving the old modules.
+            The failure, **in the dev overlay rather than hidden**, because 24 of the 79 levels
+            throw as soon as their Cual code runs and the loop now stops stepping instead of
+            throwing once a frame forever. A frozen board with no explanation is the report I
+            cannot act on; this names the cause, in place, on the board that froze.
           */}
-          {BUILD_COMMIT}
-          {BUILD_DIRTY ? "*" : ""}
-        </span>
-      </footer>
+          {hud.failure !== null && (
+            <span className="play__dev-failure">
+              stopped: {hud.failure}
+            </span>
+          )}
+          <span>
+            {hud.phase} · step {hud.steps} · {hud.frameMs.toFixed(0)} ms/frame ·{" "}
+            {hud.blobCount} blobs
+          </span>
+          <span>
+            {GRX}×{GRY} · seed {seed + runId} ·{" "}
+            {/*
+              Which build this is, so a screenshot settles it. Twice now a report of "it
+              looks the same" has turned out to be indistinguishable between a stale page
+              and a fix that did not work, and the only way to tell them apart was to ask
+              whether the page had been reloaded. A `dirty` marker matters as much as the
+              hash: a dev server started before a commit keeps serving the old modules.
+            */}
+            {BUILD_COMMIT}
+            {BUILD_DIRTY ? "*" : ""}
+          </span>
+        </footer>
+      )}
     </div>
   );
 }
