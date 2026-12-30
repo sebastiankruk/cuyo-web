@@ -10,6 +10,32 @@ something a player can tell.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
+### Added
+
+- **Main menu, level introductions, pause menu and settings:** launch on a clean main
+  menu with Play/Continue, Level Select, Settings, and Resume/Restart when a game is
+  paused. First-time level launches show an introduction card (name, author, description)
+  that is skipped once dismissed. Pausing preserves the exact live board across Settings
+  and menu visits, and Settings saves mute, volume, reduced motion, portrait lock,
+  left-handed layout, and the developer overlay toggle (with live blob count) locally.
+- **Catalogue search, author filter, collection views and collapsible sections:** browse
+  tracks in remembered collapsible sections, search by name, filter by author, switch
+  between Track, Author, Completion, and Recently Played views (preserving progression
+  unlock gates), and view inline track progress via the Progress button or long-press.
+- **Presentation polish:** per-level cached rendering with image smoothing disabled,
+  next-piece preview using the same draw path as the board, connection-mode and
+  chain-reaction HUD badges, chase-border artwork overhang (`toppic`/`topoverlap`/
+  `topstop`), blinking message reveal-then-hide wipe, win/loss score and time-bonus
+  breakdown, and bundled `DejaVu Sans` board-scaled typography.
+- **Unified mobile & desktop controls and procedural Web Audio SFX:** keyboard, touch
+  gestures (pointer capture + duration-only swipe-down fast drop), and on-screen DAS
+  buttons feed one shared intent stream. Layouts adapt cleanly across portrait phone,
+  landscape phone, tablet, and desktop with safe-area insets, left-handed mirroring,
+  reduced-motion suppression, optional portrait lock, and deferred Web Audio sound
+  effects with mute and volume controls (zero binary audio assets).
+
 ## [0.4.0] - 2026-12-30
 
 ### Added
@@ -210,6 +236,7 @@ The first version that plays the real game.
 - No menus, pause, settings, audio, progress saving or offline play.
 - Levels with a Cual block (`rollenspiel.ld` and others) ignore it.
 
-[Unreleased]: https://github.com/sebastiankruk/cuyo-web/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/sebastiankruk/cuyo-web/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.3.0...v0.4.0
 [0.2.0]: https://github.com/sebastiankruk/cuyo-web/releases/tag/v0.2.0
