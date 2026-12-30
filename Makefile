@@ -31,7 +31,7 @@
         preview-up preview-down preview-reconcile \
         monitoring-start monitoring-stop monitoring-reset-auth \
         deploy-sync deploy-validate deploy-verify start stop status \
-        preview preview-host clean distclean
+        preview preview-host ingest-brand-icon clean distclean
 # `coverage` is in .PHONY for a concrete reason rather than as routine: vitest's default
 # `reportsDirectory` is `coverage/`, so a target named `coverage` collides with the
 # directory its own first command creates, and make then reports the target "up to date"
@@ -570,6 +570,10 @@ mobile-android-apk: mobile-sync
 
 mobile-adb-install:
 	@adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+
+ingest-brand-icon:
+	@test -n "$(SRC)" || { echo "Usage: make ingest-brand-icon SRC=/path/to/icon.png" >&2; exit 1; }
+	@node scripts/ingest-brand-icon.mjs "$(SRC)"
 
 clean:
 	rm -rf dist

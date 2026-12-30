@@ -13,6 +13,9 @@
  */
 
 import type { LevelDef } from "../engine/level-format/level-data.ts";
+import { assignLevelTileSpecs } from "./art/base-tile.ts";
+import type { BaseTileSpec } from "./art/base-tile.ts";
+import { resolveArtTileSpec } from "./art/catalog.ts";
 import { markerInk, shade } from "./geometry.ts";
 import { buildPalette, colourFor, markerFor } from "./palette.ts";
 import type { KindColour, Palette } from "./palette.ts";
@@ -23,7 +26,9 @@ export interface KindRenderEntry {
   readonly highlight: string;
   readonly seam: string;
   readonly ink: string;
+  readonly accent: string;
   readonly fallbackBg: string;
+  readonly tile: BaseTileSpec;
 }
 
 export interface LevelRenderCache {
@@ -34,14 +39,28 @@ export interface LevelRenderCache {
 
 const CACHE = new WeakMap<LevelDef, LevelRenderCache>();
 
-function entryFor(colour: string, marker: KindColour["marker"]): KindRenderEntry {
+const FALLBACK_TILE: BaseTileSpec = {
+  silhouette: "rounded-square",
+  motif: "none",
+  material: "gloss",
+  schema: "single",
+  theme: "neutral",
+};
+
+function entryFor(
+  colour: string,
+  marker: KindColour["marker"],
+  tile: BaseTileSpec,
+): KindRenderEntry {
   return {
     colour,
     marker,
     highlight: shade(colour, 0.2),
     seam: shade(colour, -0.28),
     ink: markerInk(colour),
+    accent: shade(colour, 0.32),
     fallbackBg: shade(colour, -0.35),
+    tile,
   };
 }
 
@@ -56,10 +75,15 @@ export function getLevelRenderCache(level: LevelDef): LevelRenderCache {
   const palette = buildPalette(level.kinds, {
     background: level.colours.background,
   });
+  const tiles = assignLevelTileSpecs(level.kinds, resolveArtTileSpec);
   const kinds = level.kinds.map((_, index) =>
-    entryFor(colourFor(palette, index), markerFor(palette, index)),
+    entryFor(
+      colourFor(palette, index),
+      markerFor(palette, index),
+      tiles[index] ?? FALLBACK_TILE,
+    ),
   );
-  const fallback = entryFor(colourFor(palette, -1), "");
+  const fallback = entryFor(colourFor(palette, -1), "", FALLBACK_TILE);
   const created: LevelRenderCache = { palette, kinds, fallback };
   CACHE.set(level, created);
   return created;

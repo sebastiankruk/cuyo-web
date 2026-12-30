@@ -6,7 +6,7 @@ reasoning behind the sequence.
 
 ## Where we are
 
-165 of 173 tasks. Fourteen groups are complete (1–7, 9–15):
+173 of 173 tasks. All fifteen groups are complete (1–15):
 
 |                  Group |       | What it means                                                        |
 | ---------------------- | ----- | -------------------------------------------------------------------- |
@@ -17,7 +17,7 @@ reasoning behind the sequence.
 |           5. Game core | 20/20 | The rules: falling, connections, explosions, greys, border.          |
 |           6. Catalogue | 12/12 | Collapsible sections, search, author filter, views, track progress.  |
 |        7. Presentation | 14/14 | Cache, preview, border trim, messages, breakdown, bundled font.      |
-|         8. Art pipeline|  2/10 | 8.7 (art check) and 8.9 (SPDX) done; custom art remains parked.      |
+|         8. Art pipeline| 10/10 | Flat-vector tiles, compositors, tiling overrides, all 79 levels.     |
 |   9. Application shell |  8/8  | Main menu, router, GameStore, pause, settings, dev overlay, rules.   |
 |  10. Mobile experience | 12/12 | Unified intents, responsive layout, safe-areas, audio SFX.           |
 |  11. PWA & persistence |  6/6  | Manifest, icons, precache SW, offline E2E, versioned storage.        |
@@ -26,7 +26,8 @@ reasoning behind the sequence.
 |        14. Lint and CI | 20/20 | Code, docs, shell, spec, workflow, audit, licence, formatting gates. |
 | 15. Wiring the runtime |  7/7  | Code extracted, carried, stored per blob, and wired to stepping.     |
 
-Only Group 8 (custom artwork, parked) remains open.
+All 15 OpenSpec groups are complete (awaiting optional Nano Banana 3 icon/README
+graphics before merging and cutting `v0.7.0`).
 
 **Group 7 is 3/14 and the number understates the code, not the work.** The reconciliation
 note called it "honestly 0/14 by that bar", and three of those tasks turned out to be
