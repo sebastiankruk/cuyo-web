@@ -129,7 +129,8 @@ export function drawCell(
   ctx.fill();
 
   // Clean flat-vector material trim strokes.
-  const mat = materialStrokes(entry.tile.material, composed.rect, f.size);
+  const tileShape = extra?.hexContacts !== undefined ? "hex" : "square";
+  const mat = materialStrokes(entry.tile.material, composed.rect, f.size, tileShape);
   if (mat.highlight.length > 0) {
     ctx.strokeStyle = entry.highlight;
     ctx.lineWidth = Math.max(1, f.size * 0.045);

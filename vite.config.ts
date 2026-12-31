@@ -5,6 +5,7 @@
 // a port of.
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
@@ -30,28 +31,26 @@ import react from "@vitejs/plugin-react";
  * Vite refuses any request whose `Host` header it does not recognise, which is a
  * DNS-rebinding guard: without it, a page on the open internet could point a
  * hostname at your loopback interface and have the dev server serve it to
- * whoever loaded that page. Coming through the Cloudflare tunnel the header is
- * `dev-cuyo.kruk.me` rather than `localhost`, so the guard fires and the tunnel
- * sees "Blocked request".
+ * whoever loaded that page. Coming through a tunnel the header is a custom hostname
+ * rather than `localhost`, so the guard fires and the tunnel sees "Blocked request".
  *
- * The hostname is allowed by name rather than by turning the check off with
+ * Hostnames are allowed by name rather than by turning the check off with
  * `host: true`. A dev server that answers to any Host header is exactly what the
- * guard exists to prevent, and naming it means anything added later fails loudly
+ * guard exists to prevent, and naming them means anything added later fails loudly
  * instead of quietly working.
  *
- * `CUYO_ALLOWED_HOSTS` overrides the list, comma-separated, for another tunnel
- * hostname or a second one. localhost, 127.0.0.1 and the machine's own address are
- * allowed by Vite already and are not repeated here.
- *
- * The hostname has changed once already (`dev.cuyo.kruk.me` to `dev-cuyo.kruk.me`),
- * and it is written out in `docs/tunnel-dev.md` as well. Those two places plus this
- * one are the whole list: the tunnel's ingress config in `~/.cloudflared/` and the
- * Cloudflare DNS record are yours, not the repository's.
+ * `CUYO_ALLOWED_HOSTS` configures the list, comma-separated (for example in a
+ * gitignored `.env.local` file or shell env). localhost, 127.0.0.1 and the machine's
+ * own address are allowed by Vite already and are not repeated here.
  */
-const ALLOWED_HOSTS = (process.env["CUYO_ALLOWED_HOSTS"] ?? "dev-cuyo.kruk.me")
-  .split(",")
-  .map((h) => h.trim())
-  .filter((h) => h !== "");
+export function resolveAllowedHosts(
+  env: Record<string, string | undefined>,
+): string[] {
+  return (env["CUYO_ALLOWED_HOSTS"] ?? "")
+    .split(",")
+    .map((h) => h.trim())
+    .filter((h) => h !== "");
+}
 
 /**
  * Which commit the running server was built from, and whether the tree had uncommitted
@@ -92,21 +91,72 @@ function buildStamp(): { commit: string; dirty: boolean } {
 const STAMP = buildStamp();
 
 /**
- * Serves the commit hash as a module, so the dev overlay can say which build it is.
+ * Whether completion gates the ordered tracks in the running build/server.
+ *
+ * Local dev runs (`make dev` / `make dev-lan`, where Vite runs
+ * `command === "serve"` and `mode === "development"`) default to `false` so every
+ * playable level can be opened immediately during visual inspection. Production builds
+ * and test runs (`command === "build"` or `mode === "test"`) default to `true`,
+ * matching `engine/progress/progress.ts`. `CUYO_GATE_ON_PROGRESS=true|false` overrides
+ * either case.
+ */
+export function resolveGateOnProgress(
+  isDevServer: boolean,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  const raw = env["CUYO_GATE_ON_PROGRESS"];
+  if (raw === "true" || raw === "1") return true;
+  if (raw === "false" || raw === "0") return false;
+  return !isDevServer;
+}
+
+/**
+ * Serves the commit hash and progress-gate default as a module, so the dev overlay
+ * can say which build it is and local dev runs open all playable levels automatically.
  *
  * A virtual module rather than `define`, because `define` is substituted by `vite build`
  * and *not* in the dev server - which is backwards for this, since the dev server is
  * where the question gets asked. Found by grepping what the dev server actually served.
- * A plugin works the same in dev, build and test, since all three use one pipeline.
+ * A plugin works the same in dev, build and test, since all three go through one pipeline.
  */
+const initialEnv: Record<string, string | undefined> = {
+  ...loadEnv("development", process.cwd(), "CUYO_"),
+  ...process.env,
+};
+const ALLOWED_HOSTS = resolveAllowedHosts(initialEnv);
+let resolvedEnv = initialEnv;
+let isDevServer = false;
+
 const buildStampPlugin = {
   name: "build-stamp",
+  configResolved(resolved: {
+    command: string;
+    mode: string;
+    server?: { allowedHosts?: string[] | true };
+    preview?: { allowedHosts?: string[] | true };
+  }): void {
+    isDevServer = resolved.command === "serve" && resolved.mode === "development";
+    resolvedEnv = {
+      ...loadEnv(resolved.mode, process.cwd(), "CUYO_"),
+      ...process.env,
+    };
+    const hosts = resolveAllowedHosts(resolvedEnv);
+    if (resolved.server && Array.isArray(resolved.server.allowedHosts)) {
+      resolved.server.allowedHosts = hosts;
+    }
+    if (resolved.preview && Array.isArray(resolved.preview.allowedHosts)) {
+      resolved.preview.allowedHosts = hosts;
+    }
+  },
   resolveId: (id: string): string | undefined =>
     id === "virtual:build-stamp" ? "\0build-stamp" : undefined,
   load: (id: string): string | undefined =>
     id === "\0build-stamp"
       ? `export const COMMIT = ${JSON.stringify(STAMP.commit)};\n` +
-        `export const DIRTY = ${STAMP.dirty};\n`
+        `export const DIRTY = ${STAMP.dirty};\n` +
+        `export const GATE_ON_PROGRESS = ${JSON.stringify(
+          resolveGateOnProgress(isDevServer, resolvedEnv),
+        )};\n`
       : undefined,
 };
 

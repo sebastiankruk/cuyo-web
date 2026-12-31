@@ -8,9 +8,9 @@ OpenObserve + OpenTelemetry Collector observability.
 
 | Environment | Hostname | Dir / Mode | Local Ports |
 | --- | --- | --- | --- |
-| Local dev | `dev-cuyo.kruk.me` | `make dev` (Vite HMR) | `127.0.0.1:5173` |
-| Preview | `pre-cuyo.kruk.me` | `/opt/preview.cuyo` (`docker-compose.prebuilt.yml`) | `127.0.0.1:8086` |
-| Production | `cuyo.kruk.me` | GHCR prebuilt image (`docker-compose.prebuilt.yml`) | `127.0.0.1:8086` |
+| Local dev | `dev.example.com` (via `.env.local`) | `make dev` (Vite HMR) | `127.0.0.1:5173` |
+| Preview | `preview.example.com` | `/opt/preview.cuyo` (`docker-compose.prebuilt.yml`) | `127.0.0.1:8086` |
+| Production | `cuyo.example.com` | GHCR prebuilt image (`docker-compose.prebuilt.yml`) | `127.0.0.1:8086` |
 | OpenObserve | local only | `docker-compose.monitoring.yml` | `127.0.0.1:5086` |
 | OTel gRPC / HTTP | local only | `docker-compose.monitoring.yml` | `127.0.0.1:4337` / `4338` |
 

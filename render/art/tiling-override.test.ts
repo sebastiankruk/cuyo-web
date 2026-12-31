@@ -440,6 +440,8 @@ describe("8.4 tiling level overrides", () => {
     for (const y of [10, 11, 12, 13]) {
       grid[y]![1] = { kind: k0, version: 0 };
     }
+    // Isolated (falling-equivalent) hex cell at (8,4)
+    grid[4]![8] = { kind: k0, version: 0 };
     const custom: LevelDef = { ...level, startDist: grid };
     const sim = new Simulation(custom, { seed: 4 });
     sim.step();
@@ -482,7 +484,7 @@ describe("8.4 tiling level overrides", () => {
     };
 
     const occupied = [...sim.board.occupied()];
-    expect(occupied.length).toBe(8);
+    expect(occupied.length).toBe(9);
     let checked = 0;
     for (const line of rec.lines) {
       if (!kindStyles.has(line.style)) continue;

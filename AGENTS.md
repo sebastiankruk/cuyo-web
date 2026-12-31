@@ -59,11 +59,9 @@ _after_ the commit, at push, which is too late to be useful.
 - The app is served on **port 5173** (`make dev`) and served from `dist/` on **4173**
   (`make build && make preview`). Both are declared as `PORT` / `PREVIEW_PORT` at the
   top of the `Makefile` and passed with `--strictPort`.
-- The public hostname is **`dev-cuyo.kruk.me`**, served through a Cloudflare tunnel
-  that runs outside this repository. Vite's DNS-rebinding guard is on, so that
-  hostname is allowed **by name** in `vite.config.ts` - not by setting
-  `host: true`. If the hostname changes, that list and `docs/tunnel-dev.md` are the
-  only two places in the repository that need to change.
+- Optional tunnel hostnames are configured via `CUYO_ALLOWED_HOSTS` in a gitignored
+  `.env.local` file (or shell environment), never hardcoded in `vite.config.ts`.
+  Vite's DNS-rebinding guard stays on (`host: true` is not used).
 - The tunnel's ingress config and the DNS record live in the user's Cloudflare
   account, not here.
 

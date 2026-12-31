@@ -19,6 +19,15 @@ something a player can tell.
   `composeHexBody`'s `0.06` inset polygon, eliminating faint slanted slivers past open
   outer diagonal edges on connected hex tiles (`kacheln6.ld`). Archived the completed
   `fix-hex-tiling-rendering` OpenSpec change.
+- **Hex material trim containment:** clamped `materialStrokes` (`blueprint`, `framed`,
+  `beveled`, `gloss`, `striped`) strictly inside flat-top hexagon outlines on both
+  falling and settled hex tiles so corner dashes no longer clip across angled edges.
+- **Dev server progress gate:** defaulted `GATE_ON_PROGRESS` to `false` on local Vite
+  dev servers (`make dev` / `make dev-lan`) via `virtual:build-stamp` while keeping
+  production builds and tests gated (`CUYO_GATE_ON_PROGRESS` overrides either).
+- **Generic domain docs and config:** replaced hardcoded `.kruk.me` deployment hostnames
+  in docs, templates, `AGENTS.md`, and `vite.config.ts` with placeholders and
+  `.env.local`-driven `CUYO_ALLOWED_HOSTS`. Archived `polish-hex-material-and-dev-config`.
 
 ## [1.0.1] - 2026-12-30
 

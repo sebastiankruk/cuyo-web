@@ -34,6 +34,7 @@
  * reachable by calling the function, rather than by winning 56 levels in a browser.
  */
 
+import { GATE_ON_PROGRESS } from "virtual:build-stamp";
 import {
   bestScoreFor,
   completedAtAnyDifficulty,
@@ -95,7 +96,7 @@ export function cardState(
   difficulty: Difficulty,
 ): LevelCardState {
   const supported = entry.supported;
-  const unlocked = isUnlocked(progress, index, entry);
+  const unlocked = !GATE_ON_PROGRESS || isUnlocked(progress, index, entry);
   const playable = supported && unlocked;
   const blockReason: BlockReason = !supported
     ? "unsupported"

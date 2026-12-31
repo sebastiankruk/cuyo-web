@@ -44,6 +44,14 @@ board position, blobs drawn over the level's background and empty cells.
 - **WHEN** a level sets `mirror = 1`
 - **THEN** the board is rendered upside down
 
+#### Scenario: Hex material trims stay strictly inside the hexagon outline
+
+- **WHEN** `drawCell` or `materialStrokes` renders any `TileMaterial` finish on a
+  hex tile (`shape = "hex"`), whether falling or settled
+- **THEN** every material trim stroke endpoint stays strictly inside the isolated
+  flat-top hexagon polygon with clearance for its stroke width, never touching or
+  crossing the angled diagonal edges
+
 ### Requirement: Scale and crispness
 
 The board SHALL scale to fill the available screen area while preserving the 1:2

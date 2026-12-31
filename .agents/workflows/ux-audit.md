@@ -11,9 +11,9 @@ ergonomics, and end-to-end player flows in **cuyo-web**.
 
 ## Objectives
 
-1. **Target:** `https://dev-cuyo.kruk.me` (or local `http://localhost:5173` via
-   `make dev`, or screenshots in `~/Downloads/cuyo/` after verifying the
-   dev-overlay commit stamp).
+1. **Target:** local `http://localhost:5173` via `make dev` (or your configured
+   tunnel host via `CUYO_ALLOWED_HOSTS`, or screenshots in `~/Downloads/cuyo/`
+   after verifying the dev-overlay commit stamp).
 2. **Audit Steps:**
    - Inspect the **Catalogue / Home** view: check section/track clarity, search
      and author filter ergonomics, card density, and primary CTA hierarchy.

@@ -480,7 +480,11 @@ export function materialStrokes(
   material: TileMaterial,
   rect: Rect,
   size: number,
+  shape: "square" | "hex" = "square",
 ): MaterialStrokeGroup {
+  if (shape === "hex") {
+    return hexMaterialStrokes(material, rect, size);
+  }
   const inset = size * 0.16;
   const band = Math.max(1, size * 0.16);
   switch (material) {
@@ -562,6 +566,112 @@ export function materialStrokes(
           [
             { x: rect.x + rect.w - size * 0.26, y: rect.y + rect.h - size * 0.14 },
             { x: rect.x + rect.w - size * 0.14, y: rect.y + rect.h - size * 0.14 },
+          ],
+        ],
+      };
+  }
+}
+
+/**
+ * Generates clean flat-vector material accent strokes strictly inside the isolated
+ * flat-top hexagon polygon (`composeHexBody`), keeping clear of the angled diagonal
+ * edges even after accounting for stroke half-width (`~0.0225 * size`).
+ */
+function hexMaterialStrokes(
+  material: TileMaterial,
+  rect: Rect,
+  size: number,
+): MaterialStrokeGroup {
+  const r = rect.x + rect.w;
+  const b = rect.y + rect.h;
+  switch (material) {
+    case "matte":
+      return { highlight: [], seam: [] };
+    case "gloss":
+      return {
+        highlight: [
+          [
+            { x: rect.x + size * 0.24, y: rect.y + size * 0.12 },
+            { x: r - size * 0.24, y: rect.y + size * 0.12 },
+          ],
+        ],
+        seam: [],
+      };
+    case "framed": {
+      const hx = rect.x + size * 0.1;
+      const hr = r - size * 0.1;
+      const hy = rect.y + size * 0.1;
+      const hb = b - size * 0.1;
+      const hcy = rect.y + rect.h / 2;
+      const hedge = (hr - hx) * 0.25;
+      return {
+        highlight: [
+          [
+            { x: hx, y: hcy },
+            { x: hx + hedge, y: hy },
+            { x: hr - hedge, y: hy },
+            { x: hr, y: hcy },
+          ],
+        ],
+        seam: [
+          [
+            { x: hr, y: hcy },
+            { x: hr - hedge, y: hb },
+            { x: hx + hedge, y: hb },
+            { x: hx, y: hcy },
+          ],
+        ],
+      };
+    }
+    case "striped":
+      return {
+        highlight: [
+          [
+            { x: rect.x + size * 0.24, y: rect.y + size * 0.24 },
+            { x: rect.x + size * 0.36, y: rect.y + size * 0.12 },
+          ],
+          [
+            { x: r - size * 0.36, y: b - size * 0.12 },
+            { x: r - size * 0.24, y: b - size * 0.24 },
+          ],
+        ],
+        seam: [],
+      };
+    case "beveled":
+      return {
+        highlight: [
+          [
+            { x: rect.x + size * 0.24, y: rect.y + size * 0.12 },
+            { x: r - size * 0.24, y: rect.y + size * 0.12 },
+          ],
+        ],
+        seam: [
+          [
+            { x: rect.x + size * 0.24, y: b - size * 0.12 },
+            { x: r - size * 0.24, y: b - size * 0.12 },
+          ],
+        ],
+      };
+    case "blueprint":
+      return {
+        highlight: [
+          [
+            { x: rect.x + size * 0.23, y: rect.y + size * 0.11 },
+            { x: rect.x + size * 0.33, y: rect.y + size * 0.11 },
+          ],
+          [
+            { x: r - size * 0.33, y: rect.y + size * 0.11 },
+            { x: r - size * 0.23, y: rect.y + size * 0.11 },
+          ],
+        ],
+        seam: [
+          [
+            { x: rect.x + size * 0.23, y: b - size * 0.11 },
+            { x: rect.x + size * 0.33, y: b - size * 0.11 },
+          ],
+          [
+            { x: r - size * 0.33, y: b - size * 0.11 },
+            { x: r - size * 0.23, y: b - size * 0.11 },
           ],
         ],
       };
