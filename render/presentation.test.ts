@@ -224,8 +224,8 @@ function centredIn(log: Logged, at: number): CellBox | null {
  *    separates them cleanly.
  */
 function blobsInRow(log: Logged, row: number): { x: number; y: number }[] {
-  const top = row * SIZE - 1;
-  const bottom = (row + 1) * SIZE + SIZE / 2;
+  const top = row * SIZE - SIZE / 2 - 1;
+  const bottom = (row + 1) * SIZE + 1;
   return log.fills
     .filter((f) => f.w > SIZE / 2 && f.w < GRX * SIZE && f.y >= top && f.y <= bottom)
     .map((f) => ({ x: f.x, y: f.y }))
@@ -276,7 +276,7 @@ describe("7.6 a hex level offsets its odd columns", () => {
     };
   }
 
-  it("puts column 1 half a cell lower than column 0, and column 2 back level with 0", () => {
+  it("puts column 1 half a cell higher than column 0, and column 2 back level with 0", () => {
     const { log } = draw(hexLevel());
     const blobs = blobsInRow(log, 5);
     expect(blobs.length, `only ${blobs.length} blobs in row 5`).toBe(4);
@@ -290,13 +290,24 @@ describe("7.6 a hex level offsets its odd columns", () => {
     expect(blobs[3]!.y).toBe(blobs[1]!.y);
   });
 
-  it("moves the odd column down, not up", () => {
-    // Signed, because "half a cell lower" and "half a cell higher" are both `SIZE / 2`
-    // apart in absolute value, and an offset upward would interlock with the row above
-    // instead of the one below.
+  it("moves the odd column up, not down (spielfeld.cpp:910)", () => {
+    // Signed, matching `yy = y * gric - getHexShift(x) * gric / 2` and `HEX6_SHIFTED`.
     const { log } = draw(hexLevel());
     const blobs = blobsInRow(log, 5);
-    expect(blobs[1]!.y - blobs[0]!.y).toBe(SIZE / 2);
+    expect(blobs[0]!.y - blobs[1]!.y).toBe(SIZE / 2);
+  });
+
+  it("keeps bottom-row hex blobs inside the canvas with zero clipping", () => {
+    const level: LevelDef = {
+      ...boardWith(GRY - 1, [0, 1, 2, 3], 5),
+      neighbours: NeighbourMode.Hex6,
+    };
+    const { log } = draw(level, 0);
+    const drawn = log.fills.filter((f) => f.w > SIZE / 2 && f.w < GRX * SIZE);
+    expect(drawn.length).toBeGreaterThanOrEqual(4);
+    for (const fill of drawn) {
+      expect(fill.y + fill.h).toBeLessThanOrEqual(GRY * SIZE);
+    }
   });
 
   it("leaves every column level when the level is not hex", () => {
@@ -511,7 +522,7 @@ describe("7.7 an explosion advances over eight steps and then draws empty", () =
 });
 
 describe("hexFlip and layered cross-cell draw ops (tasks 7.2, 7.6, 7.14)", () => {
-  it("shifts even columns downward when hexFlip=1 instead of odd columns", () => {
+  it("shifts even columns upward when hexFlip=1 instead of odd columns", () => {
     const level: LevelDef = {
       ...boardWith(5, [0, 1, 2, 3], 0),
       neighbours: NeighbourMode.Hex6,
@@ -521,9 +532,9 @@ describe("hexFlip and layered cross-cell draw ops (tasks 7.2, 7.6, 7.14)", () =>
     const blobs = blobsInRow(log, 5);
     expect(blobs.length).toBeGreaterThanOrEqual(4);
     const ys = blobs.slice(0, 4).map((b) => b.y);
-    // Even columns (0, 2) sit half a cell lower than odd columns (1, 3).
-    expect(ys[0]! - ys[1]!).toBeCloseTo(SIZE / 2, 5);
-    expect(ys[2]! - ys[3]!).toBeCloseTo(SIZE / 2, 5);
+    // Even columns (0, 2) sit half a cell higher than odd columns (1, 3).
+    expect(ys[1]! - ys[0]!).toBeCloseTo(SIZE / 2, 5);
+    expect(ys[3]! - ys[2]!).toBeCloseTo(SIZE / 2, 5);
   });
 
   it("composites before-pass then after-pass and falls back on bad pos", () => {

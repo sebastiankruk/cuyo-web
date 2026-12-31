@@ -10,6 +10,26 @@ something a player can tell.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-30
+
+### Added
+
+- **UX auditor skill and workflow:** added `cuyo-ux-auditor` skill and `ux-audit`
+  workflow under `.agents/` (symlinked across all agent tools) covering playfield
+  clarity, button density, action hierarchy, touch/tablet ergonomics, and
+  Interaction Friction Maps.
+
+### Fixed
+
+- **Hex stagger parity and bottom-row containment:** aligned `cellOrigin`, `cellAt`,
+  and `hexContactsFor` with upstream Cuyo (`spielfeld.cpp:910` and `HEX6_SHIFTED` /
+  `HEX6_UNSHIFTED`), eliminating bottom-row clipping on hex levels and aligning visual
+  diagonal adjacency with gameplay match rules.
+- **Tiling cross-cell chevron artifacts:** replaced floating `^` chevron polylines in
+  `resolveTilingOverride` (`mkaSechseckKacheln.xpm` sub-facets `1..5`) with flush
+  2-point flat-top hex seam segments and stopped tiling-override cross-cell overlays
+  from bleeding across different-coloured neighbours.
+
 ## [1.0.0] - 2026-12-30
 
 ### Changed
@@ -291,7 +311,8 @@ The first version that plays the real game.
 - No menus, pause, settings, audio, progress saving or offline play.
 - Levels with a Cual block (`rollenspiel.ld` and others) ignore it.
 
-[Unreleased]: https://github.com/sebastiankruk/cuyo-web/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/sebastiankruk/cuyo-web/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/sebastiankruk/cuyo-web/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.7.0...v1.0.0
 [0.7.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.5.0...v0.6.0

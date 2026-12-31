@@ -118,11 +118,18 @@ describe("cellOrigin: plain rect", () => {
 });
 
 describe("cellOrigin: hex offset", () => {
-  it("offsets odd columns by half a cell and leaves even columns alone", () => {
+  it("offsets odd columns upward by half a cell and leaves even columns alone", () => {
     expect(cellOrigin(hex, 0, 4)).toEqual({ x: 0, y: 128 });
-    expect(cellOrigin(hex, 1, 4)).toEqual({ x: 32, y: 144 });
+    expect(cellOrigin(hex, 1, 4)).toEqual({ x: 32, y: 112 });
     expect(cellOrigin(hex, 2, 4)).toEqual({ x: 64, y: 128 });
-    expect(cellOrigin(hex, 3, 4)).toEqual({ x: 96, y: 144 });
+    expect(cellOrigin(hex, 3, 4)).toEqual({ x: 96, y: 112 });
+  });
+
+  it("keeps the bottom row inside boardHeight in both shifted and unshifted columns", () => {
+    for (let x = 0; x < GRX; x++) {
+      const origin = cellOrigin(hex, x, GRY - 1);
+      expect(origin.y + SIZE, `col ${x}`).toBeLessThanOrEqual(boardHeight(SIZE));
+    }
   });
 
   it("does not offset in a non-hex mode", () => {
@@ -175,6 +182,19 @@ describe("cellAt and dragCells", () => {
     // The bottom of a mirrored board is row 0.
     const bottom = boardHeight(SIZE) - 1;
     expect(cellAt(mirrored, 0, bottom)).toEqual({ x: 0, y: 0 });
+  });
+
+  it("round-trips cellOrigin across shifted and unshifted hex columns", () => {
+    const mirroredHex: BoardFrame = { ...hex, mirror: true };
+    for (const frame of [hex, mirroredHex]) {
+      for (const x of [0, 1, 2, 3]) {
+        for (const y of [0, 5, GRY - 1]) {
+          const origin = cellOrigin(frame, x, y);
+          const hit = cellAt(frame, origin.x + SIZE / 2, origin.y + SIZE / 2);
+          expect(hit, `mirror=${frame.mirror} (${x},${y})`).toEqual({ x, y });
+        }
+      }
+    }
   });
 
   it("counts whole cells in a drag", () => {

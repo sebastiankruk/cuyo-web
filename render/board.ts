@@ -251,6 +251,7 @@ function drawLayeredOps(
   sim: Simulation,
   x: number,
   y: number,
+  targetKind: number,
   ops: readonly DrawnPicture[],
 ): void {
   const ordered = aggregateCellDraws(ops);
@@ -271,16 +272,18 @@ function drawLayeredOps(
 
     // Task 8.4: check per-level tiling override registry before generic fallback.
     if (hasTilingOverride(picKey)) {
-      const geo = resolveTilingOverride(picKey, op.pos, rect);
+      const geo = resolveTilingOverride(picKey, op.pos, rect, op.quarter);
       if (geo === null) {
         const res = resolveIconOrFallback(op.pos, iconCount);
         drawFallbackIcon(ctx, rect, entry, res.ok ? 0 : res.fallbackSeed);
         continue;
       }
+      // Do not bleed foreign-kind tiling overlays across mismatched neighbours.
+      if (op.kind !== targetKind) continue;
       ctx.save();
-      ctx.globalAlpha = op.level < 0 ? 0.72 : 0.92;
-      ctx.strokeStyle = geo.accentIndex % 2 === 0 ? entry.highlight : entry.ink;
-      ctx.lineWidth = Math.max(1, f.size * 0.05);
+      ctx.globalAlpha = op.level < 0 ? 0.35 : 0.45;
+      ctx.strokeStyle = entry.seam;
+      ctx.lineWidth = Math.max(1, f.size * 0.035);
       strokePolylines(ctx, geo.facets);
       ctx.restore();
       continue;
@@ -310,7 +313,7 @@ function drawLayeredOps(
   }
 }
 
-function hexContactsFor(
+export function hexContactsFor(
   sim: Simulation,
   f: BoardFrame,
   x: number,
@@ -318,19 +321,31 @@ function hexContactsFor(
   kind: number,
 ): HexContacts {
   const shifted = columnShift(f.hex, false, x);
-  const dyUp = shifted ? 0 : -1;
-  const dyDn = shifted ? 1 : 0;
+  // `src/blopgitter.cpp:164-166`: shifted columns sit half a cell higher (`-size/2`),
+  // so their upper diagonal neighbours are at `dy = -1` and lower at `dy = 0`.
+  const dyLogUp = shifted ? -1 : 0;
+  const dyLogDn = shifted ? 0 : 1;
   const same = (dx: number, dy: number): boolean => {
     const other = sim.board.at(x + dx, y + dy);
     return other !== null && other.kind === kind;
   };
+  if (f.mirror) {
+    return {
+      n: same(0, 1),
+      s: same(0, -1),
+      nw: same(-1, dyLogDn),
+      ne: same(1, dyLogDn),
+      sw: same(-1, dyLogUp),
+      se: same(1, dyLogUp),
+    };
+  }
   return {
     n: same(0, -1),
     s: same(0, 1),
-    nw: same(-1, dyUp),
-    ne: same(1, dyUp),
-    sw: same(-1, dyDn),
-    se: same(1, dyDn),
+    nw: same(-1, dyLogUp),
+    ne: same(1, dyLogUp),
+    sw: same(-1, dyLogDn),
+    se: same(1, dyLogDn),
   };
 }
 
@@ -446,7 +461,7 @@ export function render(
     );
     const cellOps = sim.cellPicturesAt(x, y);
     if (cellOps.some((op) => op.level !== 0)) {
-      drawLayeredOps(ctx, f, cache, sim, x, y, cellOps);
+      drawLayeredOps(ctx, f, cache, sim, x, y, blob.kind, cellOps);
     }
   }
 

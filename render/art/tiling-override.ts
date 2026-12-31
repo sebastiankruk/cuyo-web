@@ -61,11 +61,16 @@ export function hasTilingOverride(artKey: string): boolean {
 /**
  * Generates geometric tessellation polylines for a tiling override `(artKey, pos, quarter)`.
  * Returns `null` if `artKey` is not registered or `pos` is genuinely out of range.
+ *
+ * `quarter` matches `VIERTEL_*` destination bits (`< 0` for `Q_ALL`, bit `4` for right half,
+ * bit `8` for bottom half) so `hex-facet` seam segments align flush with the flat-top hex
+ * edges inside each quarter rather than drawing floating `^` chevrons.
  */
 export function resolveTilingOverride(
   artKey: string,
   pos: number,
   rect: Rect,
+  quarter = 0,
 ): TilingGeometry | null {
   const entry = TILING_OVERRIDES[artKey];
   if (entry === undefined) return null;
@@ -124,10 +129,34 @@ export function resolveTilingOverride(
           ],
         };
       }
-      return {
-        accentIndex,
-        facets: [[p(x + w * 0.15, cy), p(cx, y + h * 0.15), p(r - w * 0.15, cy)]],
-      };
+      // `VIERTEL_ALLE = -1`, `VIERTEL_ZR = 4` (right), `VIERTEL_ZU = 8` (bottom).
+      const isAll = quarter < 0;
+      const isRight = !isAll && (quarter & 4) !== 0;
+      const isBottom = !isAll && (quarter & 8) !== 0;
+      const seamY = isBottom ? b : y;
+      if (sub === 1) {
+        const line: Polyline = isAll
+          ? [p(x + w * 0.27, y), p(r - w * 0.27, y)]
+          : !isRight
+            ? [p(x + w * 0.54, seamY), p(r, seamY)]
+            : [p(x, seamY), p(r - w * 0.54, seamY)];
+        return { accentIndex, facets: [line] };
+      }
+      const slope: readonly [Point, Point] = isAll
+        ? [p(x, cy), p(x + w * 0.27, y)]
+        : !isRight && !isBottom
+          ? [p(x, b), p(x + w * 0.54, y)]
+          : isRight && !isBottom
+            ? [p(r - w * 0.54, y), p(r, b)]
+            : !isRight && isBottom
+              ? [p(x, y), p(x + w * 0.54, b)]
+              : [p(r - w * 0.54, b), p(r, y)];
+      if (sub === 2 || sub === 3) {
+        return { accentIndex, facets: [slope] };
+      }
+      const [a, e] = slope;
+      const lerp = (t: number): Point => p(a.x + (e.x - a.x) * t, a.y + (e.y - a.y) * t);
+      return { accentIndex, facets: [[lerp(0.25), lerp(0.75)]] };
     }
     case "hex-frame":
       return {
