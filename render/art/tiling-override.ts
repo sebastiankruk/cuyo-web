@@ -17,6 +17,7 @@
 
 import type { Point, Rect } from "../geometry.ts";
 import type { Polyline } from "./base-tile.ts";
+import type { HexContacts } from "./compositor.ts";
 
 export type TilingOverrideKind =
   | "square-facet"
@@ -71,6 +72,7 @@ export function resolveTilingOverride(
   pos: number,
   rect: Rect,
   quarter = 0,
+  hexContacts?: HexContacts,
 ): TilingGeometry | null {
   const entry = TILING_OVERRIDES[artKey];
   if (entry === undefined) return null;
@@ -134,6 +136,50 @@ export function resolveTilingOverride(
       const isRight = !isAll && (quarter & 4) !== 0;
       const isBottom = !isAll && (quarter & 8) !== 0;
       const seamY = isBottom ? b : y;
+      if (hexContacts !== undefined) {
+        const edge: keyof HexContacts =
+          sub === 1
+            ? isAll || !isBottom
+              ? "n"
+              : "s"
+            : isAll || (!isRight && !isBottom)
+              ? "nw"
+              : isRight && !isBottom
+                ? "ne"
+                : !isRight && isBottom
+                  ? "sw"
+                  : "se";
+        if (!hexContacts[edge]) {
+          return { accentIndex, facets: [] };
+        }
+        const insY = isAll ? h * 0.06 : h * 0.12;
+        const edgeFrac = isAll ? 0.2712 : 0.5424;
+        if (sub === 1) {
+          const line: Polyline = isAll
+            ? [p(x + w * edgeFrac, y), p(r - w * edgeFrac, y)]
+            : !isRight
+              ? [p(x + w * edgeFrac, seamY), p(r, seamY)]
+              : [p(x, seamY), p(r - w * edgeFrac, seamY)];
+          return { accentIndex, facets: [line] };
+        }
+        const topY = hexContacts.n ? y : y + insY;
+        const botY = hexContacts.s ? b : b - insY;
+        const slope: readonly [Point, Point] = isAll
+          ? [p(x, cy), p(x + w * edgeFrac, topY)]
+          : !isRight && !isBottom
+            ? [p(x, b), p(x + w * edgeFrac, topY)]
+            : isRight && !isBottom
+              ? [p(r - w * edgeFrac, topY), p(r, b)]
+              : !isRight && isBottom
+                ? [p(x, y), p(x + w * edgeFrac, botY)]
+                : [p(r - w * edgeFrac, botY), p(r, y)];
+        if (sub === 2 || sub === 3) {
+          return { accentIndex, facets: [slope] };
+        }
+        const [a, e] = slope;
+        const lerp = (t: number): Point => p(a.x + (e.x - a.x) * t, a.y + (e.y - a.y) * t);
+        return { accentIndex, facets: [[lerp(0.25), lerp(0.75)]] };
+      }
       if (sub === 1) {
         const line: Polyline = isAll
           ? [p(x + w * 0.27, y), p(r - w * 0.27, y)]

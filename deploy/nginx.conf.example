@@ -18,7 +18,7 @@
 
 server {
     listen 8080;
-    server_name cuyo.kruk.me pre-cuyo.kruk.me;
+    server_name cuyo.example.com preview.example.com;
 
     root /usr/share/nginx/html;
     index index.html;

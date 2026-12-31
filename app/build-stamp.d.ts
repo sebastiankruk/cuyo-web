@@ -17,4 +17,6 @@ declare module "virtual:build-stamp" {
   export const COMMIT: string;
   /** Whether the working tree had uncommitted changes when the server started. */
   export const DIRTY: boolean;
+  /** Whether completion gates ordered tracks (`false` on local dev server by default). */
+  export const GATE_ON_PROGRESS: boolean;
 }

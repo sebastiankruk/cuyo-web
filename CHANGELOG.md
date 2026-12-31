@@ -10,6 +10,25 @@ something a player can tell.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-31
+
+### Fixed
+
+- **Hex tiling outer-edge slivers:** gated `mkaSechseckKacheln.xpm` cross-cell seam
+  facets on `hexContacts` and aligned active internal seam endpoints to
+  `composeHexBody`'s `0.06` inset polygon, eliminating faint slanted slivers past open
+  outer diagonal edges on connected hex tiles (`kacheln6.ld`). Archived the completed
+  `fix-hex-tiling-rendering` OpenSpec change.
+- **Hex material trim containment:** clamped `materialStrokes` (`blueprint`, `framed`,
+  `beveled`, `gloss`, `striped`) strictly inside flat-top hexagon outlines on both
+  falling and settled hex tiles so corner dashes no longer clip across angled edges.
+- **Dev server progress gate:** defaulted `GATE_ON_PROGRESS` to `false` on local Vite
+  dev servers (`make dev` / `make dev-lan`) via `virtual:build-stamp` while keeping
+  production builds and tests gated (`CUYO_GATE_ON_PROGRESS` overrides either).
+- **Generic domain docs and config:** replaced hardcoded `.kruk.me` deployment hostnames
+  in docs, templates, `AGENTS.md`, and `vite.config.ts` with placeholders and
+  `.env.local`-driven `CUYO_ALLOWED_HOSTS`. Archived `polish-hex-material-and-dev-config`.
+
 ## [1.0.1] - 2026-12-30
 
 ### Added
@@ -311,7 +330,8 @@ The first version that plays the real game.
 - No menus, pause, settings, audio, progress saving or offline play.
 - Levels with a Cual block (`rollenspiel.ld` and others) ignore it.
 
-[Unreleased]: https://github.com/sebastiankruk/cuyo-web/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/sebastiankruk/cuyo-web/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/sebastiankruk/cuyo-web/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/sebastiankruk/cuyo-web/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.7.0...v1.0.0
 [0.7.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.6.0...v0.7.0

@@ -129,7 +129,8 @@ export function drawCell(
   ctx.fill();
 
   // Clean flat-vector material trim strokes.
-  const mat = materialStrokes(entry.tile.material, composed.rect, f.size);
+  const tileShape = extra?.hexContacts !== undefined ? "hex" : "square";
+  const mat = materialStrokes(entry.tile.material, composed.rect, f.size, tileShape);
   if (mat.highlight.length > 0) {
     ctx.strokeStyle = entry.highlight;
     ctx.lineWidth = Math.max(1, f.size * 0.045);
@@ -253,6 +254,7 @@ function drawLayeredOps(
   y: number,
   targetKind: number,
   ops: readonly DrawnPicture[],
+  hexContacts?: HexContacts,
 ): void {
   const ordered = aggregateCellDraws(ops);
   const origin = cellOrigin(f, x, y);
@@ -272,7 +274,7 @@ function drawLayeredOps(
 
     // Task 8.4: check per-level tiling override registry before generic fallback.
     if (hasTilingOverride(picKey)) {
-      const geo = resolveTilingOverride(picKey, op.pos, rect, op.quarter);
+      const geo = resolveTilingOverride(picKey, op.pos, rect, op.quarter, hexContacts);
       if (geo === null) {
         const res = resolveIconOrFallback(op.pos, iconCount);
         drawFallbackIcon(ctx, rect, entry, res.ok ? 0 : res.fallbackSeed);
@@ -280,6 +282,7 @@ function drawLayeredOps(
       }
       // Do not bleed foreign-kind tiling overlays across mismatched neighbours.
       if (op.kind !== targetKind) continue;
+      if (geo.facets.length === 0) continue;
       ctx.save();
       ctx.globalAlpha = op.level < 0 ? 0.35 : 0.45;
       ctx.strokeStyle = entry.seam;
@@ -461,7 +464,7 @@ export function render(
     );
     const cellOps = sim.cellPicturesAt(x, y);
     if (cellOps.some((op) => op.level !== 0)) {
-      drawLayeredOps(ctx, f, cache, sim, x, y, blob.kind, cellOps);
+      drawLayeredOps(ctx, f, cache, sim, x, y, blob.kind, cellOps, extra?.hexContacts);
     }
   }
 

@@ -71,3 +71,11 @@ sub-rectangle of the icon.
   with `pos % 6` in `1..5`
 - **THEN** it emits straight 2-point seam segments aligned flush with the flat-top
   hexagon edges inside the target rect, never floating 3-point `^` chevrons
+
+#### Scenario: Hex tiling facets stay inside open outer hex edges
+
+- **WHEN** `drawLayeredOps` renders `mkaSechseckKacheln.xpm` cross-cell
+  sub-facets on a hex tile with open outer edges (`hexContacts[edge] === false`)
+- **THEN** no seam stroke is emitted along open outer edges and all active
+  internal seam endpoints align with `composeHexBody`'s `0.06` inset polygon,
+  with zero strokes protruding outside the hexagon outline

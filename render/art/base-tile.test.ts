@@ -19,6 +19,7 @@ import { ART_MANIFEST } from "../../levels-src/generated/art-manifest.ts";
 import { drawCell } from "../board.ts";
 import { getLevelRenderCache } from "../cache.ts";
 import type { BoardFrame } from "../geometry.ts";
+import { composeHexBody } from "./compositor.ts";
 import {
   MAX_UNIQUE_SHAPES,
   TILE_MATERIALS,
@@ -177,6 +178,62 @@ describe("8.1 authored base-tile format and board-scale rendering", () => {
       const g = materialStrokes(mat, { x: 0, y: 0, w: size, h: size }, size);
       expect(Array.isArray(g.highlight)).toBe(true);
       expect(Array.isArray(g.seam)).toBe(true);
+    }
+  });
+
+  it("keeps all 6 hex material trims strictly inside the isolated hex polygon", () => {
+    const noContacts = {
+      n: false,
+      ne: false,
+      se: false,
+      s: false,
+      sw: false,
+      nw: false,
+    };
+    const signedInside = (
+      pt: { x: number; y: number },
+      poly: readonly { x: number; y: number }[],
+    ): number => {
+      let minDist = Infinity;
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i]!;
+        const b = poly[(i + 1) % poly.length]!;
+        const ex = b.x - a.x;
+        const ey = b.y - a.y;
+        const len = Math.hypot(ex, ey);
+        if (len === 0) continue;
+        // Clockwise polygon in screen coords (y down): interior is cross >= 0.
+        const dist = (ex * (pt.y - a.y) - ey * (pt.x - a.x)) / len;
+        if (dist < minDist) minDist = dist;
+      }
+      return minDist;
+    };
+
+    for (const size of [24, 32, 48]) {
+      const f: BoardFrame = { size, hex: NO_HEX, mirror: false };
+      const composed = composeHexBody(f, noContacts, { x: 10, y: 20 });
+      const poly = composed.body.flatMap((cmd) =>
+        cmd.op === "M" || cmd.op === "L" ? [{ x: cmd.x, y: cmd.y }] : [],
+      );
+      const minClearance = size * 0.04;
+      for (const mat of TILE_MATERIALS) {
+        const group = materialStrokes(mat, composed.rect, size, "hex");
+        const lines = [...group.highlight, ...group.seam];
+        if (mat === "matte") {
+          expect(lines, mat).toHaveLength(0);
+          continue;
+        }
+        expect(lines.length, mat).toBeGreaterThan(0);
+        for (const line of lines) {
+          for (const pt of line) {
+            const clearance = signedInside(pt, poly);
+            expect(
+              clearance,
+              `${mat} size=${size} pt=(${pt.x.toFixed(2)},${pt.y.toFixed(2)})`,
+            ).toBeGreaterThanOrEqual(minClearance);
+          }
+        }
+      }
     }
   });
 

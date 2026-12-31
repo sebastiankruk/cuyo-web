@@ -5,8 +5,7 @@ completely offline with zero backend dependency.
 
 ## Option 1: Install as a PWA (No Sideloading)
 
-1. Open `https://pre-cuyo.kruk.me` (preview) or `https://cuyo.kruk.me`
-   (production) in Chrome on Android.
+1. Open your deployed preview or production URL in Chrome on Android.
 2. Wait for the first load to complete so the service worker precaches the app
    shell, font, icons, and all 79 `.ld` level files.
 3. Tap **Install App** on the main menu (or Chrome's menu → **Install app** /

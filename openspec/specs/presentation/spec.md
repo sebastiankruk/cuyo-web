@@ -44,6 +44,14 @@ board position, blobs drawn over the level's background and empty cells.
 - **WHEN** a level sets `mirror = 1`
 - **THEN** the board is rendered upside down
 
+#### Scenario: Hex material trims stay strictly inside the hexagon outline
+
+- **WHEN** `drawCell` or `materialStrokes` renders any `TileMaterial` finish on a
+  hex tile (`shape = "hex"`), whether falling or settled
+- **THEN** every material trim stroke endpoint stays strictly inside the isolated
+  flat-top hexagon polygon with clearance for its stroke width, never touching or
+  crossing the angled diagonal edges
+
 ### Requirement: Scale and crispness
 
 The board SHALL scale to fill the available screen area while preserving the 1:2
@@ -96,6 +104,14 @@ sub-rectangle of the icon.
   with `pos % 6` in `1..5`
 - **THEN** it emits straight 2-point seam segments aligned flush with the flat-top
   hexagon edges inside the target rect, never floating 3-point `^` chevrons
+
+#### Scenario: Hex tiling facets stay inside open outer hex edges
+
+- **WHEN** `drawLayeredOps` renders `mkaSechseckKacheln.xpm` cross-cell
+  sub-facets on a hex tile with open outer edges (`hexContacts[edge] === false`)
+- **THEN** no seam stroke is emitted along open outer edges and all active
+  internal seam endpoints align with `composeHexBody`'s `0.06` inset polygon,
+  with zero strokes protruding outside the hexagon outline
 
 ### Requirement: New art set
 
