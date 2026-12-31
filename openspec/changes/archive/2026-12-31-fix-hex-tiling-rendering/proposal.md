@@ -37,6 +37,9 @@ tiling levels:
 - Gate tiling-override cross-cell strokes in `drawLayeredOps` (`render/board.ts`) on
   `op.kind === targetKind` while preserving deterministic fallback rendering for out-of-range
   `pos` indices, and soften matching-kind seam strokes.
+- Gate `hex-facet` cross-cell seam segments on `hexContacts` and align active internal
+  endpoints to `composeHexBody`'s `0.06` inset polygon (`render/art/tiling-override.ts`,
+  `render/board.ts`), eliminating faint slanted slivers past open outer diagonal hex edges.
 - Update hex mode wording in `app/goals.ts` so it describes staggered alternating columns
   accurately regardless of `hexFlip`.
 - Add position, coordinate, stroke-colour, and engine-parity regression tests across

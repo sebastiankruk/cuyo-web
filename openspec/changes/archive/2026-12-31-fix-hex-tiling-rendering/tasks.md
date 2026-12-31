@@ -40,5 +40,17 @@
 - [x] 4.2 Run `make openspec-sync-dropbox`, `CUYO_AI_MODE=1 make check`,
       `make validate-release`, `make lint-symlinks`, `make coverage`,
       `node scripts/coverage-tiers.mjs`, and `openspec validate --strict --all`.
-- [ ] 4.3 Commit, push `release/1.0.1`, open PR to `main` (unmerged for visual review), and
+- [x] 4.3 Commit, push `release/1.0.1`, open PR to `main` (unmerged for visual review), and
       wait for all CI checks to pass green.
+
+## 5. Outer-Edge Hex Facet Containment (1.0.2)
+
+- [x] 5.1 Add optional `hexContacts?: HexContacts` gating and `composeHexBody`-aligned
+      inset geometry (`insY`, `edgeFrac`, `topY`, `botY`) to `resolveTilingOverride`
+      (`render/art/tiling-override.ts`).
+- [x] 5.2 Pass `extra?.hexContacts` through `drawLayeredOps` (`render/board.ts`) and skip
+      empty-facet ops before `ctx.save()`.
+- [x] 5.3 Add `hexContacts` gating/inset unit tests and a real `kacheln6.ld`
+      point-in-polygon containment test in `render/art/tiling-override.test.ts`.
+- [x] 5.4 Sync outer-edge containment scenario into `openspec/specs/presentation/spec.md`
+      and archive `fix-hex-tiling-rendering`.

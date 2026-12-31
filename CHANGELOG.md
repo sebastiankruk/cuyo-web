@@ -10,6 +10,16 @@ something a player can tell.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-31
+
+### Fixed
+
+- **Hex tiling outer-edge slivers:** gated `mkaSechseckKacheln.xpm` cross-cell seam
+  facets on `hexContacts` and aligned active internal seam endpoints to
+  `composeHexBody`'s `0.06` inset polygon, eliminating faint slanted slivers past open
+  outer diagonal edges on connected hex tiles (`kacheln6.ld`). Archived the completed
+  `fix-hex-tiling-rendering` OpenSpec change.
+
 ## [1.0.1] - 2026-12-30
 
 ### Added
@@ -311,7 +321,8 @@ The first version that plays the real game.
 - No menus, pause, settings, audio, progress saving or offline play.
 - Levels with a Cual block (`rollenspiel.ld` and others) ignore it.
 
-[Unreleased]: https://github.com/sebastiankruk/cuyo-web/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/sebastiankruk/cuyo-web/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/sebastiankruk/cuyo-web/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/sebastiankruk/cuyo-web/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.7.0...v1.0.0
 [0.7.0]: https://github.com/sebastiankruk/cuyo-web/compare/v0.6.0...v0.7.0

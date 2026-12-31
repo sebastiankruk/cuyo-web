@@ -84,6 +84,28 @@ Change `"every other column is offset down."` to
 `"alternating columns are staggered by half a cell."` for `NeighbourMode.Hex6` and
 `NeighbourMode.Hex4`.
 
+### 6. Outer-Edge Hex Facet Gating & Inset Alignment (1.0.2)
+
+`composeHexBody` (`render/art/compositor.ts:390-417`) insets every hexagon by
+`0.06 * size` (`0.06*s .. 0.94*s`, shoulder `x` at `0.2712*s` and `0.7288*s`), extending
+edges to `0` or `s` only along active `hexContacts`. `drawLayeredOps` previously called
+`resolveTilingOverride` with the un-inset quarter `rect` and without `hexContacts`, so
+cross-cell `kacheln6.ld` ops (`sub = 3`, `sub = 5`) stroked `0.45`-alpha slivers ~2–3 px
+outside open outer diagonal edges.
+
+- Add optional 5th parameter `hexContacts?: HexContacts` to `resolveTilingOverride`
+  (preserving 4-arg caller compatibility).
+- Map `(sub, isAll, isRight, isBottom)` to the target contact key (`n`, `s`, `nw`, `ne`,
+  `sw`, `se`) and return `{ accentIndex, facets: [] }` when `!hexContacts[edge]`.
+- When active, align coordinates to `composeHexBody`:
+  - `insY = isAll ? h * 0.06 : h * 0.12` (matches `0.06 * size`)
+  - `edgeFrac = isAll ? 0.2712 : 0.5424` (matches `(0.06 + 0.24 * 0.88) * size`)
+  - `topY = hexContacts.n ? y : y + insY`, `botY = hexContacts.s ? b : b - insY`
+- Pass `extra?.hexContacts` from `render()` into `drawLayeredOps` and skip empty facets
+  before `ctx.save()`.
+- Verify with unit tests for edge gating and inset bounds plus a real `kacheln6.ld`
+  point-in-polygon test on a 4-tile cluster and vertical stack (`render/art/tiling-override.test.ts`).
+
 ## Test Strategy
 
 1. `render/geometry.test.ts`: signed upward hex shift, bottom-row containment (`<= boardHeight`),

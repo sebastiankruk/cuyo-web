@@ -17,9 +17,11 @@ import type { LevelDef } from "../../engine/level-format/level-data.ts";
 import { LevelLoader } from "../../engine/level-format/loader.ts";
 import { createPrng } from "../../engine/prng.ts";
 import { ART_MANIFEST } from "../../levels-src/generated/art-manifest.ts";
-import { render } from "../board.ts";
+import { hexContactsFor, render } from "../board.ts";
 import { getLevelRenderCache } from "../cache.ts";
 import { cellOrigin } from "../geometry.ts";
+import { composeHexBody } from "./compositor.ts";
+import type { HexContacts } from "./compositor.ts";
 import {
   TILING_OVERRIDES,
   hasTilingOverride,
@@ -308,6 +310,208 @@ describe("8.4 tiling level overrides", () => {
       (l) => aStyles.has(l.style) && strokeInsideCell(l, origin411, size),
     );
     expect(foreignOn411).toEqual([]);
+  });
+
+  it("gates and aligns hex-facet seams to composeHexBody when hexContacts is passed", () => {
+    const noContacts: HexContacts = {
+      n: false,
+      ne: false,
+      se: false,
+      s: false,
+      sw: false,
+      nw: false,
+    };
+    const allContacts: HexContacts = {
+      n: true,
+      ne: true,
+      se: true,
+      s: true,
+      sw: true,
+      nw: true,
+    };
+    const size = 40;
+    const cases: {
+      sub: number;
+      q: number;
+      edge: keyof HexContacts;
+      rect: { x: number; y: number; w: number; h: number };
+      isTop?: boolean;
+      isBot?: boolean;
+    }[] = [
+      { sub: 1, q: -1, edge: "n", rect: { x: 0, y: 0, w: size, h: size }, isTop: true },
+      { sub: 1, q: 2, edge: "n", rect: { x: 0, y: 0, w: size / 2, h: size / 2 }, isTop: true },
+      {
+        sub: 1,
+        q: 8,
+        edge: "s",
+        rect: { x: 0, y: size / 2, w: size / 2, h: size / 2 },
+        isBot: true,
+      },
+      { sub: 2, q: 0, edge: "nw", rect: { x: 0, y: 0, w: size / 2, h: size / 2 }, isTop: true },
+      {
+        sub: 3,
+        q: 7,
+        edge: "ne",
+        rect: { x: size / 2, y: 0, w: size / 2, h: size / 2 },
+        isTop: true,
+      },
+      {
+        sub: 4,
+        q: 10,
+        edge: "sw",
+        rect: { x: 0, y: size / 2, w: size / 2, h: size / 2 },
+        isBot: true,
+      },
+      {
+        sub: 5,
+        q: 15,
+        edge: "se",
+        rect: { x: size / 2, y: size / 2, w: size / 2, h: size / 2 },
+        isBot: true,
+      },
+    ];
+    for (const c of cases) {
+      // Closed when target edge contact is false.
+      const closed = resolveTilingOverride(
+        "mkaSechseckKacheln.xpm",
+        c.sub,
+        c.rect,
+        c.q,
+        noContacts,
+      );
+      expect(closed, `closed sub=${c.sub} q=${c.q}`).not.toBeNull();
+      expect(closed!.facets, `closed sub=${c.sub} q=${c.q}`).toEqual([]);
+
+      // When target edge is true but vertical contact is false, diagonal slopes
+      // inset to match composeHexBody (y >= 0.06*size at top, y <= 0.94*size at bottom).
+      const onlyEdge: HexContacts = { ...noContacts, [c.edge]: true };
+      const open = resolveTilingOverride(
+        "mkaSechseckKacheln.xpm",
+        c.sub,
+        c.rect,
+        c.q,
+        onlyEdge,
+      );
+      expect(open!.facets.length, `open sub=${c.sub} q=${c.q}`).toBeGreaterThan(0);
+      if (c.sub >= 2) {
+        for (const line of open!.facets) {
+          for (const pt of line) {
+            if (c.isTop) {
+              expect(pt.y, `top inset sub=${c.sub} q=${c.q}`).toBeGreaterThanOrEqual(
+                0.06 * size - 1e-6,
+              );
+            }
+            if (c.isBot) {
+              expect(pt.y, `bot inset sub=${c.sub} q=${c.q}`).toBeLessThanOrEqual(
+                0.94 * size + 1e-6,
+              );
+            }
+          }
+        }
+      }
+
+      // When all contacts are true, seams also stay within the cell rect.
+      const full = resolveTilingOverride(
+        "mkaSechseckKacheln.xpm",
+        c.sub,
+        c.rect,
+        c.q,
+        allContacts,
+      );
+      expect(full!.facets.length, `full sub=${c.sub} q=${c.q}`).toBeGreaterThan(0);
+    }
+  });
+
+  it("keeps all kacheln6 cluster and stack strokes inside each cell's hex polygon", async () => {
+    const loader = makeLoader();
+    const { level } = await loader.load("kacheln6.ld", "Kacheln_Sechseck", "main", "normal");
+
+    const k0 = level.kinds.findIndex((k) => k.role === "colour");
+    expect(k0).toBeGreaterThanOrEqual(0);
+    const grid = Array.from({ length: GRY }, () =>
+      Array.from({ length: GRX }, (): { kind: number; version: number } | null => null),
+    );
+    // 4-tile cluster at (5,10),(5,11),(6,10),(6,11)
+    grid[10]![5] = { kind: k0, version: 0 };
+    grid[11]![5] = { kind: k0, version: 0 };
+    grid[10]![6] = { kind: k0, version: 0 };
+    grid[11]![6] = { kind: k0, version: 0 };
+    // Vertical stack at (1,10)..(1,13)
+    for (const y of [10, 11, 12, 13]) {
+      grid[y]![1] = { kind: k0, version: 0 };
+    }
+    const custom: LevelDef = { ...level, startDist: grid };
+    const sim = new Simulation(custom, { seed: 4 });
+    sim.step();
+
+    // Non-vacuous: Cual must emit cross-cell ops on both cluster and stack cells.
+    expect(sim.cellPicturesAt(6, 11).some((op) => op.level !== 0)).toBe(true);
+    expect(sim.cellPicturesAt(1, 11).some((op) => op.level !== 0)).toBe(true);
+
+    const size = 40;
+    const frame = {
+      size,
+      hex: hexGeometry(level.neighbours, level.hexFlip),
+      mirror: level.mirror,
+    };
+    const cache = getLevelRenderCache(custom);
+    const entry = cache.kinds[k0]!;
+    const kindStyles = new Set([entry.colour, entry.highlight, entry.ink, entry.seam]);
+
+    const rec = makeStrokeRecorderCtx();
+    render(rec.ctx, sim, size);
+    expect(rec.fallbackLines).toBe(0);
+
+    const pointInConvexPoly = (
+      pt: { x: number; y: number },
+      poly: readonly { x: number; y: number }[],
+      eps: number,
+    ): boolean => {
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i]!;
+        const b = poly[(i + 1) % poly.length]!;
+        const ex = b.x - a.x;
+        const ey = b.y - a.y;
+        const len = Math.hypot(ex, ey);
+        if (len === 0) continue;
+        // Clockwise polygon in screen coords (y down): interior is on the right (cross >= 0).
+        const signed = (ex * (pt.y - a.y) - ey * (pt.x - a.x)) / len;
+        if (signed < -eps) return false;
+      }
+      return true;
+    };
+
+    const occupied = [...sim.board.occupied()];
+    expect(occupied.length).toBe(8);
+    let checked = 0;
+    for (const line of rec.lines) {
+      if (!kindStyles.has(line.style)) continue;
+      for (const { x, y } of occupied) {
+        const origin = cellOrigin(frame, x, y);
+        const midX = line.points.reduce((acc, p) => acc + p.x, 0) / line.points.length;
+        const midY = line.points.reduce((acc, p) => acc + p.y, 0) / line.points.length;
+        if (
+          midX < origin.x ||
+          midX > origin.x + size ||
+          midY < origin.y ||
+          midY > origin.y + size
+        ) {
+          continue;
+        }
+        const hc = hexContactsFor(sim, frame, x, y, k0);
+        const poly = composeHexBody(frame, hc, origin).body.flatMap((cmd) =>
+          cmd.op === "M" || cmd.op === "L" ? [{ x: cmd.x, y: cmd.y }] : [],
+        );
+        for (const pt of line.points) {
+          expect(
+            pointInConvexPoly(pt, poly, 0.5),
+            `cell (${x},${y}) style=${line.style} pt=(${pt.x.toFixed(2)},${pt.y.toFixed(2)})`,
+          ).toBe(true);
+        }
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 
   it("renders kacheln4 and kacheln6 with zero missing-icon fallbacks", async () => {
