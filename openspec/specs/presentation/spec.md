@@ -22,8 +22,22 @@ board position, blobs drawn over the level's background and empty cells.
 #### Scenario: Hex offset is visible
 
 - **WHEN** a level uses a hex neighbour mode
-- **THEN** odd columns are rendered offset half a cell downward relative to even
-  columns
+- **THEN** shifted columns (`columnShift === true`, odd columns when `hexFlip = 0`)
+  are rendered offset half a cell upward relative to unshifted columns, matching
+  upstream `spielfeld.cpp:910` and `HEX6_SHIFTED`, and mirrored levels invert the
+  vertical shift via `spiegelRect`
+
+#### Scenario: Hex diagonal contacts match engine neighbours
+
+- **WHEN** a hex level renders settled blobs adjacent to same-kind neighbours
+- **THEN** visual hex contacts in `hexContactsFor` agree 1:1 with `HEX6_SHIFTED`
+  and `HEX6_UNSHIFTED` for both normal and mirrored boards
+
+#### Scenario: Hex bottom row stays inside canvas
+
+- **WHEN** a hex level renders blobs in the bottom row (`y = GRY - 1`)
+- **THEN** both shifted and unshifted columns render within `<= boardHeight(size)`
+  with zero bottom clipping
 
 #### Scenario: Mirrored levels
 
@@ -68,6 +82,20 @@ sub-rectangle of the icon.
 - **WHEN** several blobs draw into the same neighbouring cell in one step
 - **THEN** own-cell drawings are composited first, then before-pass cross-cell
   drawings, then after-pass cross-cell drawings, in a stable order between steps
+
+#### Scenario: Tiling cross-cell overlays do not bleed across mismatched kinds
+
+- **WHEN** a tiling-override level emits cross-cell draw commands from one blob kind
+  onto an adjacent cell occupied by a different kind (`op.kind !== targetKind`)
+- **THEN** no foreign-kind tiling geometry is stroked onto the mismatched tile,
+  while out-of-range `pos` values still trigger deterministic fallback rendering
+
+#### Scenario: Hex tiling facets align flush with flat-top hex edges
+
+- **WHEN** `resolveTilingOverride` resolves `mkaSechseckKacheln.xpm` sub-facets
+  with `pos % 6` in `1..5`
+- **THEN** it emits straight 2-point seam segments aligned flush with the flat-top
+  hexagon edges inside the target rect, never floating 3-point `^` chevrons
 
 ### Requirement: New art set
 

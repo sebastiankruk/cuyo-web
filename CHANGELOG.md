@@ -19,6 +19,17 @@ something a player can tell.
   clarity, button density, action hierarchy, touch/tablet ergonomics, and
   Interaction Friction Maps.
 
+### Fixed
+
+- **Hex stagger parity and bottom-row containment:** aligned `cellOrigin`, `cellAt`,
+  and `hexContactsFor` with upstream Cuyo (`spielfeld.cpp:910` and `HEX6_SHIFTED` /
+  `HEX6_UNSHIFTED`), eliminating bottom-row clipping on hex levels and aligning visual
+  diagonal adjacency with gameplay match rules.
+- **Tiling cross-cell chevron artifacts:** replaced floating `^` chevron polylines in
+  `resolveTilingOverride` (`mkaSechseckKacheln.xpm` sub-facets `1..5`) with flush
+  2-point flat-top hex seam segments and stopped tiling-override cross-cell overlays
+  from bleeding across different-coloured neighbours.
+
 ## [1.0.0] - 2026-12-30
 
 ### Changed

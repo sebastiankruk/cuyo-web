@@ -62,14 +62,14 @@ export function connectionRule(mode: NeighbourMode): ConnectionRule {
       return {
         label: "Hexagonal",
         detail:
-          "Blobs join to six neighbours; every other column is offset down.",
+          "Blobs join to six neighbours; alternating columns are staggered by half a cell.",
         includesDiagonal: true,
       };
     case NeighbourMode.Hex4:
       return {
         label: "Hexagonal, sides only",
         detail:
-          "Blobs join to four neighbours; every other column is offset down.",
+          "Blobs join to four neighbours; alternating columns are staggered by half a cell.",
         includesDiagonal: false,
       };
     case NeighbourMode.Horizontal:

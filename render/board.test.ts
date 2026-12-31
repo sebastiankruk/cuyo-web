@@ -26,7 +26,14 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { GRIC, GRX, GRY, hexGeometry } from "../engine/game-core/constants.ts";
+import {
+  GRIC,
+  GRX,
+  GRY,
+  NeighbourMode,
+  hexGeometry,
+  neighbourOffsets,
+} from "../engine/game-core/constants.ts";
 import {
   boardSizing,
   boardHeight,
@@ -35,7 +42,7 @@ import {
 } from "./geometry.ts";
 import { buildPalette, colourFor as paletteColourFor } from "./palette.ts";
 import type { BoardFrame } from "./geometry.ts";
-import { render } from "./board.ts";
+import { hexContactsFor, render } from "./board.ts";
 import { Simulation } from "../engine/game-core/simulation.ts";
 import { FIXTURES } from "../engine/level-format/fixtures.ts";
 
@@ -562,4 +569,84 @@ describe("render fills the whole board", () => {
       }
     });
   }
+});
+
+describe("hex contacts align with engine HEX6_SHIFTED / HEX6_UNSHIFTED", () => {
+  const hex = hexGeometry(NeighbourMode.Hex6);
+
+  function hexSimWith(cells: readonly [number, number][]): Simulation {
+    const base = FIXTURES[0]!.make();
+    const grid = Array.from({ length: GRY }, () =>
+      Array.from({ length: GRX }, (): { kind: number; version: number } | null => null),
+    );
+    for (const [cx, cy] of cells) {
+      grid[cy]![cx] = { kind: 1, version: 0 };
+    }
+    return new Simulation(
+      { ...base, neighbours: NeighbourMode.Hex6, hexFlip: 0, startDist: grid },
+      { seed: 1 },
+    );
+  }
+
+  function expectedDir(
+    shifted: boolean,
+    dx: number,
+    dy: number,
+    mirror: boolean,
+  ): keyof ReturnType<typeof hexContactsFor> {
+    if (dx === 0 && dy === -1) return mirror ? "s" : "n";
+    if (dx === 0 && dy === 1) return mirror ? "n" : "s";
+    const isUpper = shifted ? dy === -1 : dy === 0;
+    if (dx === -1) return (mirror ? !isUpper : isUpper) ? "nw" : "sw";
+    return (mirror ? !isUpper : isUpper) ? "ne" : "se";
+  }
+
+  it("matches every engine neighbour offset and rejects non-neighbour diagonals", () => {
+    for (const mirror of [false, true]) {
+      const frame: BoardFrame = { size: 32, hex, mirror };
+      for (const x of [2, 3]) {
+        const y = 8;
+        const shifted = x % 2 === 1;
+        const offsets = neighbourOffsets(NeighbourMode.Hex6, x, hex);
+        expect(offsets).toHaveLength(6);
+
+        for (const off of offsets) {
+          const sim = hexSimWith([
+            [x, y],
+            [x + off.dx, y + off.dy],
+          ]);
+          const c = hexContactsFor(sim, frame, x, y, 1);
+          const dir = expectedDir(shifted, off.dx, off.dy, mirror);
+          const expected = {
+            n: false,
+            s: false,
+            nw: false,
+            ne: false,
+            sw: false,
+            se: false,
+            [dir]: true,
+          };
+          expect(c, `mirror=${mirror} x=${x} off=(${off.dx},${off.dy})`).toEqual(expected);
+        }
+
+        // The opposite parity diagonals are NOT neighbours in Hex6.
+        const badDy = shifted ? 1 : -1;
+        for (const badDx of [-1, 1]) {
+          const sim = hexSimWith([
+            [x, y],
+            [x + badDx, y + badDy],
+          ]);
+          const c = hexContactsFor(sim, frame, x, y, 1);
+          expect(c, `mirror=${mirror} x=${x} non-nb=(${badDx},${badDy})`).toEqual({
+            n: false,
+            s: false,
+            nw: false,
+            ne: false,
+            sw: false,
+            se: false,
+          });
+        }
+      }
+    }
+  });
 });

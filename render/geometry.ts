@@ -135,20 +135,24 @@ export function boardSizing(
 /**
  * Top-left corner of a cell, in pixels.
  *
- * In hex modes odd columns are offset half a cell downward. A mirrored level
- * flips the row order, so row 0 draws at the bottom.
+ * `src/spielfeld.cpp:908-911`: `yy = y * gric - mHochVerschiebung - getHexShift(x) * gric / 2`.
+ * Shifted hex columns sit half a cell higher (`-size / 2`) so row `GRY - 1` stays inside the
+ * canvas. `src/spielfeld.cpp:428-432` (`spiegelRect`) flips the vertical axis on mirrored
+ * levels, turning `-shift` into `+shift`.
  */
 export function cellOrigin(f: BoardFrame, x: number, y: number): Point {
   const row = f.mirror ? GRY - 1 - y : y;
   const shift = columnShift(f.hex, false, x) ? f.size / 2 : 0;
-  return { x: x * f.size, y: row * f.size + shift };
+  return { x: x * f.size, y: row * f.size + (f.mirror ? shift : -shift) };
 }
 
 /** The cell a pixel point falls in, for hit testing. */
 export function cellAt(f: BoardFrame, px: number, py: number): Point | null {
   const x = Math.floor(px / f.size);
   if (x < 0 || x >= GRX) return null;
-  const rawY = Math.floor(py / f.size);
+  const shift = columnShift(f.hex, false, x) ? f.size / 2 : 0;
+  const adjustedPy = f.mirror ? py - shift : py + shift;
+  const rawY = Math.floor(adjustedPy / f.size);
   const row = f.mirror ? GRY - 1 - rawY : rawY;
   if (row < 0 || row >= GRY) return null;
   return { x, y: row };
